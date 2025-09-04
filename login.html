@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Iniciar sessão</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a32;--muted:#9aa3c7;--accent:#6366f1;--red:#ef4444}
+    *{box-sizing:border-box}
+    body{background:var(--bg);color:#e9edff;font:16px/1.45 system-ui;margin:0;min-height:100vh;display:grid;place-items:center}
+    .card{background:var(--card);border:1px solid #2b3875;border-radius:16px;padding:24px;min-width:320px;max-width:380px;width:100%}
+    h1{margin:0 0 12px;font-size:22px}
+    label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+    input{width:100%;padding:10px;border-radius:10px;border:1px solid #2b3875;background:#0e1530;color:#fff}
+    .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .btn{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;width:100%}
+    .muted{color:var(--muted);font-size:12px}
+    .error{color:#ff8b8b;font-size:12px;min-height:18px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Iniciar sessão</h1>
+    <p class="muted">Introduz as tuas credenciais de administrador.</p>
+    <label>Utilizador</label>
+    <input id="user" placeholder="admin" autofocus>
+    <label>Password</label>
+    <input id="pass" placeholder="••••••" type="password">
+    <div class="error" id="err"></div>
+    <button class="btn" id="btnLogin">Entrar</button>
+    <p class="muted" style="margin-top:10px">Serás redirecionado para a página anterior.</p>
+  </div>
+<script>
+function qs(name){ return new URLSearchParams(location.search).get(name); }
+function saveAuth(u,p){ localStorage.setItem('auth', btoa((u||'')+':'+(p||''))); }
+function goNext(){
+  const n = qs('next') || 'admin.html';
+  location.replace(n);
+}
+function login(){
+  const u=document.getElementById('user').value.trim();
+  const p=document.getElementById('pass').value;
+  if(!u||!p){ document.getElementById('err').textContent='Preenche utilizador e password.'; return; }
+  saveAuth(u,p);
+  goNext();
+}
+document.getElementById('btnLogin').onclick=login;
+document.addEventListener('keydown', (e)=>{ if(e.key==='Enter') login(); });
+</script>
+</body>
+</html>

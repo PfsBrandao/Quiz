@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Host</title>
+  <style>
+  :root {
+    --bg: #0b1020;
+    --card: #121a32;
+    --muted: #9aa3c7;
+    --line: #2b3875;
+    --accent: #6366f1;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    background: var(--bg);
+    color: #e9edff;
+    font: 20px/1.6 system-ui;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  h1 {
+    margin: 0 0 20px;
+    font-size: 36px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 20px;
+    padding: 24px;
+    margin: 0;
+    width: 80%;
+    max-width: 900px;
+    font-size: 1.1em;
+  }
+
+  .row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .qr-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 0;
+  }
+
+  input {
+    background: #0e1530;
+    color: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 1.1em;
+    flex: 1;
+  }
+
+  .btn {
+    background: var(--accent);
+    border: 0;
+    color: #fff;
+    border-radius: 12px;
+    padding: 14px 20px;
+    cursor: pointer;
+    font-size: 1.1em;
+  }
+
+  .badge {
+    background: #0f173c;
+    border: 1px solid var(--line);
+    padding: 8px 14px;
+    border-radius: 12px;
+    font-size: 1em;
+  }
+
+  canvas#qr {
+    width: 280px !important;
+    height: 280px !important;
+    background: #fff;
+    border-radius: 12px;
+  }
+</style>
+  <script src="https://cdn.jsdelivr.net/npm/qrious@4/qrious/dist/qrious.min.js" defer onerror="window.__qrfail=true"></script>
+  <script>
+    if(!('QRious' in window)){
+      document.write('<script src="https://unpkg.com/qrious@4.0.2/dist/qrious.min.js" defer><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <h1>Host</h1>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnCreate" class="btn">Criar sala</button>
+      <input id="joinPIN" placeholder="PIN existente">
+      <button id="btnJoin" class="btn">Entrar</button>
+      <span id="pinBox" class="badge">PIN: —</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Entrada dos Jogadores</h3>
+    <div class="qr-container">
+      <canvas id="qr" width="220" height="220"></canvas>
+    </div>
+    <small id="qrStatus" class="badge" style="display:none"></small>
+  </div>
+
+  <script>
+  const $ = (id)=>document.getElementById(id);
+
+  function makeJoinURL(pin){
+    const u = new URL('player.html', location.href);
+    u.searchParams.set('pin', pin);
+    return u.toString();
+  }
+
+  function paintQR(value, tries=0){
+    if(!window.QRious){
+      if(tries<20){
+        return setTimeout(()=>paintQR(value, tries+1), 100);
+      }
+      $('qrStatus').style.display='inline-block';
+      $('qrStatus').textContent = 'Falha a carregar a biblioteca de QR.';
+      return;
+    }
+    if(!window.__qr){
+      window.__qr = new QRious({ element: $('qr'), size:220, value });
+    }else{
+      window.__qr.value = value;
+    }
+  }
+
+  function updateQR(pin){
+    if(!pin) return;
+    const url = makeJoinURL(pin);
+    $('qrStatus').style.display='none';
+    paintQR(url);
+  }
+
+  if(window.socket){
+    $('btnCreate').onclick = ()=>{
+      window.socket.emit('host:create', (res)=>{
+        if(res && res.pin){
+          $('pinBox').textContent = 'PIN: ' + res.pin;
+          updateQR(res.pin);
+        }
+      });
+    };
+    $('btnJoin').onclick = ()=>{
+      const p = $('joinPIN').value.trim();
+      if(!p) return;
+      window.socket.emit('host:join', {pin:p}, (res)=>{
+        if(res && res.ok){
+          $('pinBox').textContent = 'PIN: ' + p;
+          updateQR(p);
+        }else{
+          alert('Falhou entrar no PIN ' + p);
+        }
+      });
+    };
+  }else{
+    $('btnCreate').onclick = ()=>{ const pin = (''+Math.floor(100000+Math.random()*900000)); $('pinBox').textContent='PIN: '+pin; updateQR(pin); };
+    $('btnJoin').onclick = ()=>{ const p=$('joinPIN').value.trim(); if(p){ $('pinBox').textContent='PIN: '+p; updateQR(p); } };
+  }
+
+  (function autoStart(){
+    const urlPin = new URL(location.href).searchParams.get('pin');
+    if(urlPin){
+      $('pinBox').textContent = 'PIN: ' + urlPin;
+      return updateQR(urlPin);
+    }
+    if(window.socket){
+      window.socket.emit('host:create', (res)=>{
+        if(res && res.pin){
+          $('pinBox').textContent = 'PIN: ' + res.pin;
+          updateQR(res.pin);
+        }
+      });
+    }else{
+      const pin = (''+Math.floor(100000+Math.random()*900000));
+      $('pinBox').textContent = 'PIN: ' + pin;
+      updateQR(pin);
+    }
+  })();
+  </script>
+</body>
+</html>

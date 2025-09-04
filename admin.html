@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-t"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Admin — Perguntas (com Media)</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a32;--muted:#9aa3c7;--line:#2b3875;--accent:#6366f1;--red:#ef4444;--ok:#22c55e}
+    *{box-sizing:border-box}
+    body{background:var(--bg);color:#e9edff;font:16px/1.45 system-ui;margin:0 auto;padding:24px;max-width:1400px}
+    h1{margin:0 0 16px;font-size:26px}
+    .grid{display:grid;grid-template-columns:1.4fr 520px;gap:20px;align-items:start}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+    label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+    input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0e1530;color:#fff}
+    textarea{min-height:88px;resize:vertical}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .btn{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
+    .btn.secondary{background:#1f2a5c}
+    .btn.danger{background:var(--red)}
+    .btn.ok{background:var(--ok);color:#0b1020}
+    .pill{background:#0f1634;border:1px solid var(--line);padding:10px;border-radius:10px;margin:6px 0}
+    .muted{color:var(--muted)}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .tip{font-size:12px;color:var(--muted)}
+    .sticky{position:sticky;top:12px}
+    .right{margin-left:auto}
+    .spacer{height:8px}
+    .toolbar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+    .toolbar .row{gap:8px}
+    #app[hidden]{display:none}
+    /* Upload area */
+    .drop{border:2px dashed var(--line);border-radius:14px;padding:12px;text-align:center;background:#0d1430}
+    .drop.drag{border-color:var(--accent);background:#101a49}
+    .thumbs{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+    .thumb{border:1px solid var(--line);border-radius:12px;padding:8px;background:#0e1738}
+    .thumb header{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+    .thumb small{color:var(--muted)}
+    .thumb .actions{display:flex;gap:8px}
+    /* Miniatura só no painel Admin */
+    .thumbs img.preview {
+      max-width: 180px;   /* ajusta à largura que quiseres */
+      max-height: 120px;  /* altura máxima */
+      object-fit: contain; /* mantém proporções */
+      border-radius: 10px;
+      display: block;
+    }
+    video.preview, audio.preview{width:100%}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  
+/* Segmented control para nível */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0e1530}
+.seg button{border:0;padding:8px 12px;color:#e9edff;background:transparent;cursor:pointer}
+.seg button:not(:last-child){border-right:1px solid var(--line)}
+.seg button.active{background:var(--accent);color:#fff}
+
+/* esconde o URL/nome do ficheiro que é escrito em .mono */.thumb .mono{ display:none !important; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>Admin — Perguntas</h1>
+    <div class="row">
+      
+      <button id="btnNew" class="btn secondary">Nova pergunta</button>
+      <button id="btnSave" class="btn ok">Guardar</button>
+      <span id="userBadge" class="right tip">—</span>
+      <button id="btnLogout" class="btn danger">Sair</button>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="grid">
+      <div class="card sticky">
+        <div class="row">
+          <div class="two" style="flex:1">
+            <div>
+              <label>ID (gera automaticamente)</label>
+              <input id="qid" placeholder="(será atribuído) " readonly>
+            </div>
+            <div>
+              <label>Tipo</label>
+              <select id="qType">
+                <option value="mc">Múltipla</option>
+                <option value="boolean">V/F</option>
+                <option value="open">Aberta</option>
+                <option value="numeric">Numérica</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <label>Enunciado (PT)</label>
+        <textarea id="text_pt" placeholder="Texto da pergunta em PT..."></textarea>
+        <label>Enunciado (EN)</label>
+        <textarea id="text_en" placeholder="(Opcional) Texto em EN..."></textarea>
+
+        <div class="two">
+          <div>
+            <label>Tempo (s)</label>
+            <input id="qtime" type="number" min="5" value="30">
+          </div>
+          <div>
+            <label>Dificuldade (1–5)</label>
+            <input id="difficulty" type="number" min="1" max="5" value="3">
+          </div>
+
+<div class="two" style="margin-top:6px">
+  <div>
+    <label>Nível</label>
+    <div class="seg" id="levelSeg">
+      <button type="button" id="lvlVeryEasy">Muito fácil</button>
+      <button type="button" id="lvlEasy">Fácil</button>
+      <button type="button" id="lvlMedium" class="active">Média</button>
+      <button type="button" id="lvlHard">Difícil</button>
+      <button type="button" id="lvlVeryHard">Muito difícil</button>
+    </div>
+    <div class="tip">Sincroniza com “Dificuldade (1–5)”. 1=Muito fácil, 2=Fácil, 3=Média, 4=Difícil, 5=Muito difícil.</div>
+  </div>
+  <div></div>
+</div>
+
+
+        </div>
+
+        <div id="mcWrap">
+          <div class="two">
+            <div>
+              <label>Resposta correta</label>
+              <input id="correct" placeholder="Correta">
+            </div>
+            <div>
+              <label>Errada 1</label>
+              <input id="decoy1" placeholder="Errada 1">
+            </div>
+          </div>
+          <div class="three">
+            <div>
+              <label>Errada 2</label>
+              <input id="decoy2" placeholder="Errada 2">
+            </div>
+            <div>
+              <label>Errada 3</label>
+              <input id="decoy3" placeholder="Errada 3">
+            </div>
+            <div>
+              <label>Errada 4</label>
+              <input id="decoy4" placeholder="Errada 4">
+            </div>
+          </div>
+        </div>
+
+        <div id="openWrap" style="display:none">
+          <label>Resposta esperada (livre)</label>
+          <textarea id="openAnswer" placeholder="Texto esperado (opcional)..."></textarea>
+        </div>
+
+        <div id="numWrap" style="display:none">
+          <div class="two">
+            <div>
+              <label>Tolerância</label>
+              <input id="numTol" type="number" step="any" placeholder="0">
+            </div>
+            <div>
+              <label>Unidades</label>
+              <input id="numUnits" placeholder="km, %, …">
+            </div>
+          </div>
+          <div class="two" style="margin-top:8px">
+            <div>
+              <label>Valor correto</label>
+              <input id="numCorrect" type="number" step="any" placeholder="ex.: 42.5">
+            </div>
+          </div>
+        </div>
+
+        <div id="boolWrap" style="display:none">
+          <label>Resposta correta (V/F)</label>
+          <select id="boolCorrect">
+            <option value="verdadeiro">Verdadeiro</option>
+            <option value="falso">Falso</option>
+          </select>
+        </div>
+
+        <div class="spacer"></div>
+        <details class="card" style="padding:12px">
+          <summary>Metadados (categoria, período, geografia, tags)</summary>
+          <div class="two">
+            <div>
+              <label>Categoria</label>
+              <select id="category">
+                <option value="">—</option>
+                <option value="geografia">Geografia</option>
+                <option value="historia">História</option>
+                <option value="ciencias">Ciências</option>
+                <option value="cultura-artes">Cultura e Artes</option>
+                <option value="entretenimento">Entretenimento</option>
+                <option value="desporto">Desporto</option>
+                <option value="sociedade">Sociedade</option>
+                <option value="estilo-de-vida">Estilo de Vida</option>
+              </select>
+            </div>
+            <div>
+              <label>Subcategoria</label>
+              <input id="subcategory" placeholder="(ex.: Capitais, Cinema PT, …)">
+            </div>
+          </div>
+          <div class="two">
+            <div>
+              <label>Âmbito geográfico</label>
+              <input id="geoScope" placeholder="mundo / país / cidade">
+            </div>
+            <div>
+              <label>Valor geográfico</label>
+              <input id="geoValue" placeholder="Portugal, Lisboa, …">
+            </div>
+          </div>
+          <div class="two">
+            <div>
+              <label>ISO (opcional)</label>
+              <input id="geoISO" placeholder="PT, ES, …">
+            </div>
+            <div>
+              <label>Fonte</label>
+              <input id="source" placeholder="link ou referência">
+            </div>
+          </div>
+
+          <div class="two">
+            <div>
+              <label>Escopo temporal</label>
+              <select id="timeScope">
+                <option value="">—</option>
+                <option value="ano">Ano</option>
+                <option value="decada">Década</option>
+                <option value="intervalo">Intervalo</option>
+              </select>
+            </div>
+            <div></div>
+          </div>
+          <div id="timeYear" class="two" style="display:none">
+            <div><label>Ano</label><input id="year" placeholder="1998"></div>
+          </div>
+          <div id="timeDecade" class="two" style="display:none">
+            <div><label>Década</label><input id="decade" placeholder="1990s"></div>
+          </div>
+          <div id="timeRange" class="two" style="display:none">
+            <div><label>De</label><input id="fromYear" placeholder="2000"></div>
+            <div><label>Até</label><input id="toYear" placeholder="2009"></div>
+          </div>
+
+          <label>Tags de contexto (vírgulas)</label>
+          <input id="eventTags" placeholder="música, Nobel, maratona, …">
+
+          <div class="two">
+            <div><label>Cooldown (s)</label><input id="cooldown" type="number" min="0" value="0"></div>
+            <div>
+              <label>Requer media</label>
+              <div class="row">
+                <label><input type="checkbox" id="needImg"> imagem</label>
+                <label><input type="checkbox" id="needAud"> áudio</label>
+                <label><input type="checkbox" id="needVid"> vídeo</label>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="row">
+            <strong>Últimas perguntas</strong>
+            <span class="right tip">fallback: localStorage</span>
+          </div>
+          <div id="list"></div>
+          <div class="spacer"></div>
+          <button id="btnExport" class="btn secondary" title="Exporta JSON das perguntas locais">Exportar locais</button>
+          <input id="fileImport" type="file" accept="application/json" style="display:none">
+          <button id="btnImport" class="btn secondary">Importar JSON</button>
+          <button id="btnDelLocal" class="btn danger right">Limpar locais</button>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <div class="row">
+            <strong>Media desta pergunta</strong>
+            <span class="right tip">imagem / áudio / vídeo</span>
+          </div>
+
+          <div class="drop" id="dropZone">
+            Arrasta ficheiros aqui ou usa os botões abaixo.
+          </div>
+          <div class="row" style="margin-top:8px">
+            <input id="imgInput" type="file" accept="image/*" style="display:none">
+            <button class="btn" id="btnImg">Adicionar imagem</button>
+            <input id="audInput" type="file" accept="audio/*" style="display:none">
+            <button class="btn" id="btnAud">Adicionar áudio</button>
+            <input id="vidInput" type="file" accept="video/*" style="display:none">
+            <button class="btn" id="btnVid">Adicionar vídeo</button>
+          </div>
+
+          <div class="thumbs" id="thumbs">
+            </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ===== Guard & Auth =====
+const $ = (id)=>document.getElementById(id);
+function getAuth(){ return localStorage.getItem('auth')||''; }
+function parseUser(){ try{ return atob(getAuth()).split(':')[0]||''; }catch(e){ return ''; } }
+function requireAuth(){
+  if(!getAuth()){ location.replace('login.html?next=admin.html'); return false; }
+  $('userBadge').textContent = 'Sessão: '+(parseUser()||'—');
+  document.getElementById('app').hidden=false;
+  return true;
+}
+document.getElementById('btnLogout').onclick=()=>{ localStorage.removeItem('auth'); location.replace('login.html?next=admin.html'); };
+
+async function apiFetch(url, opts={}){
+  const headers = Object.assign({}, opts.headers||{}, {Authorization: 'Basic '+getAuth()});
+  const res = await fetch(url, Object.assign({}, opts, {headers}));
+  if(res.status===401){ localStorage.removeItem('auth'); location.replace('login.html?next=admin.html'); throw new Error('Unauthorized'); }
+  return res;
+}
+if(!requireAuth()) { /* redirected */ }
+
+// ===== API =====
+const api = {
+  getQuestions: () => apiFetch('/api/questions').then(r=>r.json()),
+  getQuestion: (id)=> apiFetch('/api/questions/'+encodeURIComponent(id)).then(r=>r.json()),
+  postQuestion: (body)=> apiFetch('/api/questions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+  putQuestion: (id,body)=> apiFetch('/api/questions/'+encodeURIComponent(id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+  upload: (file)=>{
+    // Tenta endpoint /api/upload (FormData). Fallback: dataURL local.
+    const fd = new FormData(); fd.append('file', file);
+    return apiFetch('/api/upload',{method:'POST',body:fd}).then(r=>r.json());
+  }
+};
+
+// ===== Local helpers =====
+function genId(){ return 'q_'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7); }
+function localAll(){ return JSON.parse(localStorage.getItem('questions_v1')||'[]'); }
+function localSave(q){
+  const arr = localAll();
+  const i = arr.findIndex(x=>x.id===q.id);
+  if(i>=0) arr[i]=q; else arr.unshift(q);
+  localStorage.setItem('questions_v1', JSON.stringify(arr));
+}
+function localFind(id){ return localAll().find(x=>x.id===id); }
+function qs(name){ return new URLSearchParams(location.search).get(name); }
+let currentId=null;
+
+// ===== UI dynamics =====
+$('qType').addEventListener('change', () => {
+  const t = $('qType').value;
+  $('mcWrap').style.display   = (t === 'mc')      ? '' : 'none';
+  $('openWrap').style.display = (t === 'open')    ? '' : 'none';
+  $('numWrap').style.display  = (t === 'numeric') ? '' : 'none';
+  $('boolWrap').style.display = (t === 'boolean') ? '' : 'none';
+});
+
+$('timeScope').addEventListener('change',()=>{
+  const v=$('timeScope').value;
+  $('timeYear').style.display = v==='ano' ? '' : 'none';
+  $('timeDecade').style.display = v==='decada' ? '' : 'none';
+  $('timeRange').style.display = v==='intervalo' ? '' : 'none';
+});
+
+$('btnNew').onclick = ()=>{
+  currentId=null;
+  $('qid').value='';
+  ['text_pt','text_en','correct','decoy1','decoy2','decoy3','decoy4','numTol','numUnits','geoScope','geoValue','geoISO','source','eventTags','year','decade','fromYear','toYear','openAnswer','numCorrect'].forEach(id=>$(id).value='');
+  $('difficulty').value=3; $('qtime').value=30;
+  $('boolCorrect').value = 'verdadeiro';
+  $('needImg').checked=$('needAud').checked=$('needVid').checked=false;
+  $('category').value=''; $('subcategory').value='';
+  $('timeScope').value=''; $('timeScope').dispatchEvent(new Event('change'));
+  clearMedia();
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+
+function buildBody(){
+  const type = $('qType').value;
+  const correctVal = (function(){
+    if (type === 'numeric')  return $('numCorrect').value.trim();
+    if (type === 'boolean')  return $('boolCorrect').value; // "verdadeiro" ou "falso"
+    return $('correct').value.trim(); // múltipla
+  })();
+  const meta = {
+    category_id: $('category').value || null,
+    subcategory: $('subcategory').value || null,
+    difficulty: parseInt($('difficulty').value||'3'),
+    media: { image: $('needImg').checked, audio: $('needAud').checked, video: $('needVid').checked },
+    source: $('source').value?.trim()||null,
+    cooldown: Math.max(0, parseInt($('cooldown').value||'0')),
+    geo: { scope: $('geoScope').value||null, value: $('geoValue').value?.trim()||null, iso: $('geoISO').value?.trim()||null },
+    time: (function(){
+      const t=$('timeScope').value;
+      if(t==='ano') return {scope:'ano', year: $('year').value.trim()||null};
+      if(t==='decada') return {scope:'decada', decade: $('decade').value.trim()||null};
+      if(t==='intervalo') return {scope:'intervalo', from: $('fromYear').value.trim()||null, to: $('toYear').value.trim()||null};
+      return null;
+    })(),
+    context_tags: ($('eventTags').value||'').split(',').map(s=>s.trim()).filter(Boolean)
+  };
+  return {
+    id: currentId || null,
+    type,
+    text_pt: $('text_pt').value.trim(),
+    text_en: $('text_en').value.trim(),
+    correct: correctVal,
+    timeSec: Math.max(5, parseInt($('qtime').value||'30')),
+    meta,
+    category: $('category').value || null,
+    theme: $('subcategory').value || null,
+    options: ['decoy1','decoy2','decoy3','decoy4'].map(id=>$(id).value).filter(Boolean),
+    numeric: (type==='numeric') ? { tolerance: parseFloat($('numTol').value||'0')||0, units: $('numUnits').value?.trim()||null } : null,
+    openAnswer: (type==='open') ? $('openAnswer').value.trim() : null,
+    mediaUrls: currentMedia // <-- URLs reais (server) ou dataURL/local
+  };
+}
+
+// Save (POST/PUT with local fallback)
+$('btnSave').onclick = ()=>{
+  const body = buildBody();
+  if(!body.text_pt && !body.text_en){ alert('Preenche PT ou EN.'); return; }
+  if(body.type==='mc' && (!body.correct || body.options.length<1)){ alert('Múltipla precisa de correta + ≥1 errada.'); return; }
+  const done = (qid)=>{
+    if(qid) {$('qid').value=qid;}
+    alert('Guardado');
+    refresh();
+  };
+  if(currentId){
+    api.putQuestion(currentId, body).then(r=>done(r?.id||currentId)).catch((err)=>{
+      console.warn(err);
+      body.id=currentId; localSave(body); done(body.id);
+    });
+  }else{
+    api.postQuestion(body).then(r=>{ currentId=r?.id||null; done(r?.id); }).catch((err)=>{
+      console.warn(err);
+      body.id = genId(); currentId = body.id; localSave(body); done(body.id);
+    });
+  }
+};
+
+// Export/Import/Clear local
+$('btnExport').onclick = ()=>{
+  const data = JSON.stringify(localAll(), null, 2);
+  const url = URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  const a=document.createElement('a'); a.href=url; a.download='questions-local.json'; a.click();
+  URL.revokeObjectURL(url);
+};
+$('btnImport').onclick = ()=>$('fileImport').click();
+$('fileImport').onchange = (e)=>{
+  const file=e.target.files?.[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload = ()=>{
+    try{
+      const arr = JSON.parse(reader.result);
+      if(Array.isArray(arr)){
+        localStorage.setItem('questions_v1', JSON.stringify(arr.concat(localAll())));
+        alert('Importadas '+arr.length+' perguntas para o armazenamento local.');
+        refresh();
+      }
+    }catch(err){ alert('Ficheiro inválido.'); }
+  };
+  reader.readAsText(file);
+};
+$('btnDelLocal').onclick = ()=>{
+  if(confirm('Apagar todas as perguntas guardadas localmente?')){
+    localStorage.removeItem('questions_v1'); refresh();
+  }
+};
+
+// Render list
+function renderRows(rows){
+  const list=$('list');
+  list.innerHTML='';
+  (rows||[]).forEach(q=>{
+    const div = document.createElement('div');
+    div.className='pill';
+    const txt = (q.text_pt||q.text_en||q.text||'').slice(0,140);
+    div.innerHTML = `
+      <div><strong>#${window.esc(q.id||'—')}</strong> <small class="muted">[${window.esc(q.type||'mc')}] ${window.esc(q.meta?.geo?.value||'global')}</small></div>
+      <div>${window.esc(txt)}</div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn secondary" data-editar>Editar</button>
+        <a class="btn secondary" href="present.html?id=${encodeURIComponent(q.id||'')}" target="_blank">Abrir apresentação</a>
+      </div>
+    `;
+    div.querySelector('[data-editar]').onclick = ()=>loadIntoForm(q);
+    list.appendChild(div);
+  });
+}
+
+function refresh(){
+  api.getQuestions().then(rows=>{ renderRows(rows||[]); })
+  .catch(()=>{ renderRows(localAll()); });
+}
+refresh();
+
+function loadIntoForm(q){
+  currentId = q.id || null;
+  $('qid').value = currentId || '';
+  $('qType').value = q.type || 'mc';
+  $('text_pt').value = q.text_pt || q.text || '';
+  $('text_en').value = q.text_en || '';
+  $('qtime').value = q.timeSec || 30;
+  $('difficulty').value = q.meta?.difficulty || q.difficulty || 3;
+  $('correct').value = q.correct || '';
+  const decoys = (q.options||[]);
+  ['decoy1','decoy2','decoy3','decoy4'].forEach((id,i)=>$(id).value = decoys[i]||'');
+  $('openAnswer').value = q.openAnswer || '';
+  if(q.type==='numeric' && q.numeric){ $('numTol').value=q.numeric.tolerance||0; $('numUnits').value=q.numeric.units||''; }
+  if (q.type === 'numeric') {
+    $('numCorrect').value = (q.correct ?? '');
+  }
+  if (q.type === 'boolean') {
+    const corr = String(q.correct || '').toLowerCase();
+    $('boolCorrect').value = corr.startsWith('f') ? 'falso' : 'verdadeiro';
+  }
+  $('qType').dispatchEvent(new Event('change'));
+  $('category').value = q.category || q.meta?.category_id || '';
+  $('subcategory').value = q.theme || q.meta?.subcategory || '';
+  $('needImg').checked=!!q.meta?.media?.image;
+  $('needAud').checked=!!q.meta?.media?.audio;
+  $('needVid').checked=!!q.meta?.media?.video;
+  $('source').value = q.meta?.source || '';
+  $('cooldown').value = q.meta?.cooldown || 0;
+  $('geoScope').value = q.meta?.geo?.scope || '';
+  $('geoValue').value = q.meta?.geo?.value || '';
+  $('geoISO').value   = q.meta?.geo?.iso || '';
+  const t=q.meta?.time;
+  $('timeScope').value = t?.scope || '';
+  $('timeScope').dispatchEvent(new Event('change'));
+  $('year').value   = t?.year || '';
+  $('decade').value = t?.decade || '';
+  $('fromYear').value = t?.from || '';
+  $('toYear').value   = t?.to || '';
+  $('eventTags').value = (q.meta?.context_tags||[]).join(', ');
+  // media
+  currentMedia = q.mediaUrls || {};
+  renderMedia();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ===== Media upload & preview =====
+let currentMedia = {}; // { image: url, audio: url, video: url }
+const thumbs = $('thumbs');
+function clearMedia(){ currentMedia = {}; renderMedia(); }
+
+function renderMedia(){
+  thumbs.innerHTML='';
+  const items = [
+    {k:'image', label:'Imagem', url: currentMedia.image},
+    {k:'audio', label:'Áudio', url: currentMedia.audio},
+    {k:'video', label:'Vídeo', url: currentMedia.video},
+  ];
+  items.forEach(({k,label,url})=>{
+    const div = document.createElement('div');
+    div.className='thumb';
+    const urlHtml = url ? `<div class="mono">${url}</div>` : '<small class="muted">— sem ficheiro —</small>';
+    const preview = (!url)?''
+      : (k==='image'? `<img class="preview" src="${url}" alt="image">`
+        : (k==='audio'? `<audio class="preview" src="${url}" controls></audio>`
+          : `<video class="preview" src="${url}" controls></video>`));
+    div.innerHTML = `
+      <header>
+        <div><strong>${label}</strong></div>
+        <div class="actions">
+          <button class="btn secondary" data-replace="${k}">Substituir</button>
+          <button class="btn danger" data-remove="${k}">Remover</button>
+        </div>
+      </header>
+      ${preview}
+      <div style="margin-top:6px">${urlHtml}</div>
+    `;
+    div.querySelector('[data-remove="'+k+'"]').onclick = ()=>{ delete currentMedia[k]; renderMedia(); };
+    div.querySelector('[data-replace="'+k+'"]').onclick = ()=>{
+      if(k==='image') $('imgInput').click();
+      if(k==='audio') $('audInput').click();
+      if(k==='video') $('vidInput').click();
+    };
+    thumbs.appendChild(div);
+  });
+}
+
+function handleChosen(file, kind){
+  // tenta upload para o servidor; se falhar, usa dataURL local
+  api.upload(file).then(res=>{
+    if(res && res.url){ currentMedia[kind]=res.url; renderMedia(); }
+    else fallback();
+  }).catch(fallback);
+  function fallback(){
+    const reader = new FileReader();
+    reader.onload = ()=>{ currentMedia[kind]=reader.result; renderMedia(); };
+    reader.readAsDataURL(file);
+  }
+}
+
+$('btnImg').onclick = ()=>$('imgInput').click();
+$('btnAud').onclick = ()=>$('audInput').click();
+$('btnVid').onclick = ()=>$('vidInput').click();
+$('imgInput').onchange = (e)=>{ const f=e.target.files?.[0]; if(f) handleChosen(f,'image'); e.target.value=''; };
+$('audInput').onchange = (e)=>{ const f=e.target.files?.[0]; if(f) handleChosen(f,'audio'); e.target.value=''; };
+$('vidInput').onchange = (e)=>{ const f=e.target.files?.[0]; if(f) handleChosen(f,'video'); e.target.value=''; };
+
+// drag & drop
+const drop=$('dropZone');
+drop.addEventListener('dragover', (e)=>{ e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', ()=>drop.classList.remove('drag'));
+drop.addEventListener('drop', (e)=>{
+  e.preventDefault(); drop.classList.remove('drag');
+  const files = Array.from(e.dataTransfer.files||[]);
+  files.forEach(f=>{
+    if(f.type.startsWith('image/')) handleChosen(f,'image');
+    else if(f.type.startsWith('audio/')) handleChosen(f,'audio');
+    else if(f.type.startsWith('video/')) handleChosen(f,'video');
+  });
+});
+
+// ===== Open by id parameter =====
+(function openByQuery(){
+  const id = qs('id');
+  if(!id) return;
+  api.getQuestion(id).then(loadIntoForm).catch(()=>{
+    const q = localFind(id);
+    if(q) loadIntoForm(q); else alert('Pergunta não encontrada.');
+  });
+})();
+
+window.esc = s => String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+// ===== Nível (5 níveis) <-> Dificuldade (1–5) =====
+(function(){
+  function $(id){ return document.getElementById(id); }
+
+  const lvl = {
+    veryeasy: $('lvlVeryEasy'),
+    easy:     $('lvlEasy'),
+    medium:   $('lvlMedium'),
+    hard:     $('lvlHard'),
+    veryhard: $('lvlVeryHard')
+  };
+
+  function markLevel(which){
+    Object.values(lvl).forEach(function(b){ if(b) b.classList.remove('active'); });
+    if(lvl[which]) lvl[which].classList.add('active');
+  }
+
+  function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+
+  function setLevelFromNumber(nRaw){
+    var n = clamp(parseInt(nRaw || '3', 10) || 3, 1, 5);
+    switch(n){
+      case 1: markLevel('veryeasy'); break;
+      case 2: markLevel('easy');     break;
+      case 3: markLevel('medium');   break;
+      case 4: markLevel('hard');     break;
+      case 5: markLevel('veryhard'); break;
+    }
+  }
+
+  // Guard if difficulty input doesn't exist
+  if(!$('difficulty')) return;
+
+  // Cliques nos botões definem o número 1–5
+  if(lvl.veryeasy) lvl.veryeasy.addEventListener('click', function(){ $('difficulty').value = 1; setLevelFromNumber(1); });
+  if(lvl.easy)     lvl.easy.addEventListener('click',     function(){ $('difficulty').value = 2; setLevelFromNumber(2); });
+  if(lvl.medium)   lvl.medium.addEventListener('click',   function(){ $('difficulty').value = 3; setLevelFromNumber(3); });
+  if(lvl.hard)     lvl.hard.addEventListener('click',     function(){ $('difficulty').value = 4; setLevelFromNumber(4); });
+  if(lvl.veryhard) lvl.veryhard.addEventListener('click', function(){ $('difficulty').value = 5; setLevelFromNumber(5); });
+
+  // Alterar o número atualiza o nível (com clamp 1–5)
+  $('difficulty').addEventListener('input', function(){
+    setLevelFromNumber($('difficulty').value);
+  });
+
+  // Integrações com "Nova pergunta" e com "Carregar para o formulário"
+  (function hookLevelSync(){
+    var btnNew = $('btnNew');
+    if (btnNew){
+      var origNew = btnNew.onclick;
+      btnNew.onclick = function(){
+        if (typeof origNew === 'function') origNew.apply(this, arguments);
+        setLevelFromNumber($('difficulty').value);
+      };
+    }
+
+    var origLoad = window.loadIntoForm;
+    if (typeof origLoad === 'function'){
+      window.loadIntoForm = function(q){
+        origLoad(q);
+        setLevelFromNumber($('difficulty').value);
+      };
+    }
+
+    // Inicialização na primeira carga
+    setLevelFromNumber($('difficulty').value);
+  })();
+})();
+
+</script>
+</body>
+</html>

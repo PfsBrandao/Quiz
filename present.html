@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Apresentação — Pergunta</title>
+  <style>
+    :root{
+      --bg:#0b1020;--fg:#e9edff;--card:#121a32;--muted:#aab3d7;--line:#2b3875;--accent:#6366f1;
+      --ok:#22c55e;--warn:#f59e0b;--danger:#ef4444
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--fg);font:20px/1.55 system-ui}
+    .wrap{min-height:100%;display:flex;flex-direction:column}
+    header{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);background:#0c1434;position:sticky;top:0;z-index:20}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .btn{background:var(--accent);border:0;color:#fff;border-radius:12px;padding:9px 12px;font-weight:600;cursor:pointer}
+    .btn.secondary{background:#1f2a5c}
+    .btn.ghost{background:transparent;border:1px solid var(--line);color:#cfd6ff}
+    .badge{background:#0f173c;border:1px solid var(--line);padding:4px 8px;border-radius:8px;color:#cfd6ff;font-size:12px}
+    main{flex:1;display:grid;place-items:center;padding:14px}
+    .stage{
+      width:min(1400px,98vw);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;
+      box-shadow:0 10px 30px rgb(0 0 0 / .25);
+      display:grid;
+      grid-template-columns: 2fr 1fr;
+      grid-template-areas:
+        "bar bar"
+        "text media"
+        "opts media"
+        "foot foot"
+        "bar2 bar2";
+      gap:12px;
+      max-height: calc(100vh - 80px);
+    }
+    @media (max-width: 900px){
+      .stage{
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "meta"
+          "text"
+          "media"
+          "opts"
+          "foot";
+        max-height: unset;
+      }
+    }
+    .meta{grid-area:meta;display:none !important}
+    .qid{font-weight:800}
+    .text{grid-area:text}
+    .qline{margin:0 0 6px 0}
+    .label{font-size:12px;color:#b8c1ee;margin-right:6px}
+    .lang{font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:#0f173c;margin-right:6px}
+    h1{font-size:clamp(22px,3.1vw,42px);margin:.15em 0 .35em}
+    .mediaBox{grid-area:media;justify-self:end;width:clamp(260px,40vw,560px)}
+    .mediaBox .cap{font-size:12px;color:var(--muted);margin-top:4px;display:none}
+    img.media{max-width:100%;max-height:380px;width:auto;border-radius:12px;border:1px solid var(--line);object-fit:contain;background:#0e1738;transition:transform 600ms ease}
+    video.media, audio.media{width:100%;margin-top:6px}
+    .opts{grid-area:opts;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+          align-content:start;overflow:auto;max-height:40vh;padding-right:4px}
+    @media (max-width: 900px){ .opts{grid-template-columns:1fr;max-height:unset;} }
+    .opt{border:2px solid var(--line);border-radius:12px;padding:12px 14px;font-size:clamp(18px,2.2vw,26px);background:#0e1738;display:flex;gap:12px;align-items:flex-start}
+    .opt .idx{display:flex;align-items:center;justify-content:center;background:#1f2a60;border:1px solid var(--line);width:48px;height:48px;border-radius:12px;font-weight:900;flex:0 0 48px;font-size:clamp(20px,2.6vw,32px);line-height:1;text-transform:uppercase}
+    .opt.correct{border-color:var(--ok);box-shadow:0 0 0 2px rgba(34,197,94,.25) inset}
+    .opt.revealed.correct{background:rgba(34,197,94,.08)}
+    .opt.revealed.incorrect{opacity:.5}
+    .openNote{grid-area:opts}
+    .timer{font-variant-numeric:tabular-nums;background:#0f173c;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-weight:800}
+    .muted{color:var(--muted)}
+    .foot{grid-area:foot;display:none !important}
+    .hidden{display:none !important}
+    /* Make everything a tad tighter vertically */
+
+    /* Fullscreen floating control button */
+    .fsFab{display:none; position:fixed; right:22px; bottom:22px; z-index:50;}
+    .fsFab button{background:var(--accent); color:#fff; border:0; border-radius:999px; width:64px; height:64px; font-size:28px; font-weight:800; cursor:pointer; box-shadow:0 10px 24px rgba(0,0,0,.35)}
+    .fsFab button.secondary{background:#1f2a5c}
+    html:fullscreen .fsFab{display:grid}
+
+    /* Fullscreen: make stage occupy almost all the screen */
+    html:fullscreen .stage{ width:min(1800px,98vw); max-height:98vh; }
+    html:fullscreen main{ padding:8px; }
+    html:fullscreen header{ padding:6px 10px; }
+    /* Hide meta/footer and media caption */
+    .meta, .foot, .mediaBox .cap{ display:none !important; }
+    .qline small{color:var(--muted)}
+
+    /* Time progress bar */
+    .timebar{grid-area:bar;height:24px;margin-top:28px;background:#0f173c;border:1px solid var(--line);border-radius:999px;overflow:hidden;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+    .timebar.under{grid-area:bar2; margin:0 0 28px; grid-column: 1 / -1;}
+    .timebar .fill{position:absolute;left:0;top:0;bottom:0;width:0%;background:linear-gradient(90deg,var(--ok),var(--accent));transition:width .2s linear, background-color .3s ease}
+    .timebar .fill.warn{background:var(--warn) !important}
+    .timebar .fill.danger{background:var(--danger) !important}
+    html:fullscreen .timebar{height:30px}
+
+  
+    /* Fullscreen boost: fill the screen and hide chrome */
+    html:fullscreen body{ overflow:hidden; }
+    html:fullscreen header{ display:none !important; }
+    html:fullscreen main{ padding:0 !important; }
+    html:fullscreen .stage{
+      width:100vw; height:100vh; max-height:100vh;
+      border:none; border-radius:0; box-shadow:none;
+      grid-template-columns: 2fr 1fr;
+      gap:12px;
+    }
+    html:fullscreen .opts{ max-height:75vh; }
+    html:fullscreen .mediaBox img.media{ max-height:520px; transform:scale(1.05); }
+
+    .solution{margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:#0e1738;font-size:clamp(18px,2.2vw,26px)}.solution strong{color:#cfd6ff}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="row">
+      <strong>🎤 Modo Apresentação</strong>
+      <span id="qid" class="badge qid">#—</span>
+    </div>
+    <div class="row">
+      <button class="btn secondary" id="btnReveal">Mostrar resposta</button>
+      <button class="btn ghost" id="btnTimer">⏱️ Iniciar</button>
+      <span id="timeBox" class="timer">00:00</span>
+      <button class="btn ghost" id="btnFS">⛶ Ecrã inteiro</button>
+      <a class="btn" id="btnBack" href="admin.html">Voltar ao Admin</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage">
+      <div class="timebar"><div id="timeFill" class="fill"></div></div>
+      <div class="meta">
+        <span id="qType" class="badge">—</span>
+        <span id="qCat" class="badge">—</span>
+        <span id="qDiff" class="badge">Dif. —</span>
+        <span id="qTime" class="badge">Tempo —s</span>
+      </div>
+
+      
+      <section class="text">
+        <h1 id="qTextPT"><span class="lang tag">PT</span><span id="qTextPTText">Carregar…</span></h1>
+        <h1 id="qTextEN" class="muted"><span class="lang tag">EN</span><span id="qTextENText">Loading…</span></h1>
+      </section>
+
+      <div class="timebar under"><div id="timeFill2" class="fill"></div></div>
+
+      <figure id="mediaBox" class="mediaBox hidden">
+        <img id="imgEl" class="media hidden" alt="imagem"/>
+        <audio id="audioEl" class="media hidden" controls></audio>
+        <video id="videoEl" class="media hidden" controls></video>
+        <figcaption id="mediaCap" class="cap hidden"></figcaption>
+      </figure>
+
+      <div id="opts" class="opts hidden"></div>
+      <div id="openBox" class="openNote hidden">
+        <div id="openSolution" class="solution hidden"></div>
+      </div>
+
+      <div class="foot">
+        <div class="muted" id="src">Fonte: —</div>
+        <div class="muted" id="geo">—</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = (id)=>document.getElementById(id);
+function qs(name){ return new URLSearchParams(location.search).get(name); }
+function getAuth(){ return localStorage.getItem('auth')||''; }
+function apiFetch(url, opts={}){
+  const headers = Object.assign({}, opts.headers||{}, {Authorization: 'Basic '+getAuth()});
+  return fetch(url, Object.assign({}, opts, {headers}));
+}
+function localAll(){ return JSON.parse(localStorage.getItem('questions_v1')||'[]'); }
+function localFind(id){ return localAll().find(x=>x.id===id); }
+function esc(s){ return (s||'').replace(/[&<>]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;' }[c])); }
+function shuffle(a){ return a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]); }
+
+
+const REVEAL_DELAY_MS = Math.max(0, Number(qs('revealDelay') ?? localStorage.getItem('revealDelayMs') ?? 1500));
+// --------- NOVO: máquina de estados do fluxo ----------
+/*
+  phase:
+    'idle'       -> à espera do 1º clique
+    'running'    -> cronómetro a contar
+    'revealing'  -> resposta mostrada (hold de 5s)
+    'readyNext'  -> pronto para avançar (próximo clique = próxima pergunta)
+*/
+let phase = 'idle';
+let holdTimeoutId = null;
+let CURRENT_ID = null;
+let CURRENT_Q = null;
+
+// --------- TIMER (igual + pequenos ajustes) ----------
+let isRunning = false;
+let rafId = null;
+let totalSec = 0;
+let remaining = 0;
+let startMs = 0;
+let elapsedBase = 0;
+
+function fmtTime(sec){
+  sec=Math.max(0,Math.floor(sec));
+  const m = String(Math.floor(sec/60)).padStart(2,'0');
+  const s = String(sec%60).padStart(2,'0');
+  return m+':'+s;
+}
+
+function updateTime(elapsed){
+  const rem = Math.max(0, totalSec - elapsed);
+  remaining = rem;
+  $('timeBox').textContent = fmtTime(rem);
+
+  const fills = [ $('timeFill'), $('timeFill2') ].filter(Boolean);
+  const pct = totalSec>0 ? Math.min(100, Math.max(0, (elapsed/totalSec)*100)) : 0;
+
+  fills.forEach(f=>{
+    f.style.width = pct + '%';
+    f.classList.remove('warn','danger');
+    if(totalSec>0){
+      if(rem <= 5){ f.classList.add('danger'); }
+      else if(rem <= 10){ f.classList.add('warn'); }
+    }
+  });
+}
+
+function tick(ts){
+  const elapsed = Math.min(totalSec, elapsedBase + (ts - startMs)/1000);
+  updateTime(elapsed);
+  if(remaining <= 0){
+    finishTimer();
+    return;
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+async function startTimer(options={}){
+  const { requestFS=false } = options;
+  if(isRunning) return;
+
+  if(requestFS && !document.fullscreenElement){
+    try{ await document.documentElement.requestFullscreen(); }catch(e){ /* ignore */ }
+  }
+
+  if(remaining<=0){
+    // garantir que totalSec está definido
+    setTimerSeconds(Number($('qTime').dataset.seconds||30));
+  }
+  startMs = performance.now();
+  isRunning = true;
+  $('btnTimer').textContent='⏸️ Pausar';
+  rafId = requestAnimationFrame(tick);
+  phase = 'running';
+}
+
+function stopTimer(){
+  if(!isRunning) return;
+  isRunning = false;
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  elapsedBase = Math.min(totalSec, elapsedBase + (performance.now() - startMs)/1000);
+  $('btnTimer').textContent='▶️ Retomar';
+}
+
+function finishTimer(){
+  stopTimer();
+  flashTime();
+  // Atraso antes de revelar a resposta
+  phase = 'revealing';
+  $('btnTimer').disabled = true;
+  $('btnTimer').textContent = '… a revelar';
+  if(holdTimeoutId) clearTimeout(holdTimeoutId);
+  setTimeout(()=>{ autoRevealAndHold(); }, REVEAL_DELAY_MS);
+}
+
+function resetTimer(){
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  isRunning=false; elapsedBase=0;
+  remaining = totalSec;
+  updateTime(0);
+  $('btnTimer').textContent='⏱️ Iniciar';
+}
+
+function flashTime(){
+  const el=$('timeBox');
+  const id=setInterval(()=>{ el.style.visibility = (el.style.visibility==='hidden')?'visible':'hidden'; }, 300);
+  setTimeout(()=>{ clearInterval(id); el.style.visibility='visible'; }, 3000);
+}
+
+function setTimerSeconds(sec){
+  totalSec = Math.max(1, Number(sec)||30);
+  elapsedBase = 0;
+  remaining = totalSec;
+  $('qTime').dataset.seconds = String(totalSec);
+  updateTime(0);
+}
+
+// --------- Revelação automática + janela de 5s ----------
+let revealed = false;
+function updateReveal(){
+  document.querySelectorAll('.opt').forEach(div=>{
+    const isCorrect = div.dataset.correct==='1';
+    div.classList.toggle('revealed', revealed);
+    div.classList.toggle('correct', revealed && isCorrect);
+    div.classList.toggle('incorrect', revealed && !isCorrect);
+  });
+
+  if (revealed && CURRENT_Q && (CURRENT_Q.type === 'open' || CURRENT_Q.type === 'numeric')) { 
+    const box = $('openSolution'); 
+    let txt = ''; 
+    if (CURRENT_Q.type === 'open') { 
+      // mostrar resposta esperada, com fallback para q.correct se existir 
+      txt = CURRENT_Q.openAnswer || CURRENT_Q.correct || '(sem solução definida)'; 
+    } else if (CURRENT_Q.type === 'numeric') { 
+      const u = CURRENT_Q.numeric?.units ? ' ' + CURRENT_Q.numeric.units : ''; 
+      const tol = (CURRENT_Q.numeric?.tolerance ?? 0); 
+      const tolTxt = tol ? ` (±${tol}${u})` : ''; 
+      txt = (CURRENT_Q.correct ?? '(sem valor)') + u + tolTxt; 
+    } 
+    box.innerHTML = `<strong>Solução:</strong> ${esc(String(txt))}`; 
+    box.classList.remove('hidden'); 
+  } 
+}
+
+function autoRevealAndHold(){
+  // Revela (se ainda não revelado)
+  if(!revealed){
+    revealed = true;
+    updateReveal();
+    $('btnReveal').textContent = 'Esconder resposta';
+  }
+
+  // Durante 5s não se pode avançar
+  phase = 'revealing';
+  $('btnTimer').disabled = true;
+  $('btnTimer').textContent = '… a mostrar a resposta';
+  if(holdTimeoutId) clearTimeout(holdTimeoutId);
+  holdTimeoutId = setTimeout(()=>{
+    $('btnTimer').disabled = false;
+    $('btnTimer').textContent = '➡️ Próxima pergunta';
+    phase = 'readyNext';
+  }, 5000);
+}
+
+// --------- Fetch/render de perguntas (igual ao original) ----------
+async function fetchQuestion(id){
+  if(!id) return null;
+  try{
+    const res = await apiFetch('/api/questions/'+encodeURIComponent(id));
+    if(res.ok){ return await res.json(); }
+  }catch(e){ /* ignore */ }
+  return localFind(id) || null;
+}
+
+function renderMedia(q){
+  const box=$('mediaBox');
+  const img=$('imgEl'), au=$('audioEl'), vi=$('videoEl'), cap=$('mediaCap');
+  [img,au,vi,cap].forEach(el=>{ el.classList.add('hidden'); });
+  const m=q.mediaUrls||{};
+  let shown=false;
+  if(m.image){ img.src=m.image; img.classList.remove('hidden'); shown=true; }
+  if(m.audio){ au.src=m.audio; au.classList.remove('hidden'); shown=true; }
+  if(m.video){ vi.src=m.video; vi.classList.remove('hidden'); shown=true; }
+  if(q.meta?.source){ cap.textContent = q.meta.source; cap.classList.remove('hidden'); }
+  box.classList.toggle('hidden', !shown);
+}
+
+function renderOptions(q){
+  const box=$('opts'); box.innerHTML='';
+  if(q.type!=='mc' && q.type!=='boolean') { 
+    box.classList.add('hidden'); 
+    $('openBox').classList.remove('hidden'); 
+    return; 
+  }
+  $('openBox').classList.add('hidden');
+  const opts=[];
+  if(q.type==='boolean'){
+    const corr = String(q.correct||'').toLowerCase();
+    opts.push({text:'Verdadeiro / True', correct: corr.startsWith('v') || corr.startsWith('t') });
+    opts.push({text:'Falso / False', correct: corr.startsWith('f') });
+  } else {
+    const arr = (q.options||[]).map(o=>({text:o, correct:false}));
+    if(q.correct) arr.push({text:q.correct, correct:true});
+    shuffle(arr).forEach(o=>opts.push(o));
+  }
+  const letters=['A','B','C','D','E','F'];
+  opts.forEach((o,i)=>{
+    const div=document.createElement('div'); div.className='opt'; div.dataset.correct=o.correct?'1':'0';
+    div.innerHTML = '<div class="idx">'+(letters[i]||'·')+'</div><div>'+esc(o.text||'')+'</div>';
+    box.appendChild(div);
+  });
+  box.classList.remove('hidden');
+  updateReveal();
+}
+
+function fillMeta(q){
+  $('qid').textContent = '#'+(q.id||'—');
+  $('qType').textContent = (q.type||'mc').toUpperCase();
+  $('qCat').textContent  = (q.category||q.meta?.category_id||'—') + (q.theme||q.meta?.subcategory? ' / '+(q.theme||q.meta?.subcategory):'');
+  $('qDiff').textContent = 'Dif. ' + (q.meta?.difficulty || q.difficulty || '—');
+  const sec = Number(q.timeSec||30);
+  $('qTime').textContent = 'Tempo '+sec+'s'; $('qTime').dataset.seconds = String(sec);
+  setTimerSeconds(sec);
+  $('src').textContent = 'Fonte: ' + (q.meta?.source || '—');
+  const geo = q.meta?.geo; $('geo').textContent = geo ? (geo.scope||'geo') + ': ' + (geo.value||'—') : '—';
+}
+
+function renderQuestion(q){
+  CURRENT_Q = q; 
+  $('openSolution').classList.add('hidden'); 
+  $('openSolution').textContent = ''; 
+  
+  const pt = q.text_pt || q.text || '';
+  const en = q.text_en || q.text || '';
+  $('qTextPTText').textContent = pt || '(sem texto)';
+  $('qTextENText').textContent = en || '(no text)';
+  $('qTextEN').classList.toggle('muted', !!pt && !!en ? false : true);
+  renderMedia(q);
+  fillMeta(q);
+  renderOptions(q);
+
+  // reset de estado visual/fluxo
+  revealed = false;
+  updateReveal();
+  phase = 'idle';
+  $('btnTimer').disabled = false;
+  $('btnTimer').textContent='⏱️ Iniciar';
+}
+
+// --------- Navegar para a próxima pergunta ----------
+function nextQuestion(){
+  const arr = localAll();
+  // Se não houver lista local, volta ao Admin (de lá podes escolher a próxima)
+  if(!arr.length){ location.href = 'admin.html'; return; }
+  const idx = arr.findIndex(x=>x.id===CURRENT_ID);
+  const next = (idx>=0 && idx+1 < arr.length) ? arr[idx+1] : arr[0];
+  const nextId = next?.id;
+  if(nextId){
+    location.href = 'present.html?id='+encodeURIComponent(nextId);
+  } else {
+    location.href = 'admin.html';
+  }
+}
+
+// --------- INIT & controlos ----------
+const QID = qs('id') || '';
+if(QID) $('btnBack').href = 'admin.html?id='+encodeURIComponent(QID);
+
+(async function init(){
+  let q=null;
+  if(QID){ q = await fetchQuestion(QID); }
+  if(!q){
+    const local = localAll();
+    if(local.length){ q=local[0]; }
+  }
+  if(!q){
+    $('qTextPT').textContent = 'Não foi possível carregar a pergunta.';
+    return;
+  }
+  CURRENT_ID = q.id || QID || null;
+  renderQuestion(q);
+
+  // Ecrã inteiro
+  $('btnFS').onclick = ()=>{
+    if(!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(()=>{}); }
+    else { document.exitFullscreen(); }
+  };
+
+  // Revelar manual: desativado (fica automático no fim do tempo)
+  $('btnReveal').disabled = true;
+  $('btnReveal').title = 'A resposta é revelada automaticamente no fim do tempo';
+
+  // Botão principal: UM clique comanda tudo
+  $('btnTimer').onclick = (e)=>{
+    const wantFS = e.shiftKey; // Shift+Clique: iniciar em ecrã inteiro
+    if(phase === 'idle'){
+      resetTimer(); // começar sempre de novo
+      startTimer({requestFS: wantFS});
+    } else if(phase === 'running'){
+      // continuar a permitir pausar/retomar se precisares
+      if(isRunning){ stopTimer(); } else { startTimer({requestFS:false}); }
+    } else if(phase === 'readyNext'){
+      nextQuestion();
+    }
+    // 'revealing': clicks são ignorados (o botão fica disabled)
+  };
+
+  // Atalhos: Enter = mesmo do botão principal. (Barra de espaço já não revela)
+  window.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter'){ e.preventDefault(); $('btnTimer').click(); }
+    if(e.key==='f' || e.key==='F'){ e.preventDefault(); $('btnFS').click(); }
+  }, {capture:true});
+
+  // Quando entrar em ecrã inteiro, arranca automaticamente (opcional)
+  document.addEventListener('fullscreenchange', ()=>{
+    if(document.fullscreenElement && phase==='idle'){
+      $('btnTimer').click();
+    }
+  });
+})();
+</script>
+</body>
+</html>

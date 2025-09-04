@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Jogador</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a32;--muted:#9aa3c7;--line:#2b3875;--accent:#6366f1}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      background:var(--bg);
+      color:#e9edff;
+      font:20px/1.6 system-ui;
+      display:flex;justify-content:center;align-items:center;min-height:100vh;
+    }
+    h1{margin:0 0 16px;font-size:32px;text-align:center}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px;width:100%;max-width:520px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+    label{display:block;margin:12px 0 6px;font-size:18px}
+    input{
+      background:#0e1530;color:#fff;border:1px solid var(--line);
+      border-radius:12px;padding:14px;width:100%;font-size:18px;
+    }
+    .row{display:flex;gap:10px}
+    .btn{background:var(--accent);border:0;color:#fff;border-radius:12px;padding:14px 16px;cursor:pointer;width:100%;font-size:18px;margin-top:16px}
+    .links{text-align:center;margin-top:18px;font-size:16px}
+    .links a{color:var(--muted);text-decoration:none;margin:0 10px}
+    .links a:hover{color:#fff;text-decoration:underline}
+    .muted{color:var(--muted);font-size:14px}
+    .error{color:#ff8b8b;font-size:14px;min-height:18px}
+    .ok{color:#22c55e;font-size:14px;min-height:18px}
+    .section{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="accountBar" class="muted" style="margin-bottom:12px">
+      <span id="accLabel">Sem conta ligada.</span>
+      <span style="float:right">
+        <a id="accLogout" href="#" style="color:#aeb7e8;text-decoration:none;display:none;margin-left:10px">Sair</a>
+      </span>
+    </div>
+
+    <h1>Entrar no Jogo</h1>
+
+    <!-- Sempre necessário para jogar -->
+    <label>PIN</label>
+    <input id="pin" placeholder="PIN" autocomplete="one-time-code">
+    <label>Nome</label>
+    <input id="name" placeholder="O teu nome" autocomplete="nickname">
+
+    <!-- Secção de conta: agora com Email + Password -->
+    <div class="section">
+      <div class="muted" style="margin-bottom:8px">Opcional: entrar com a tua conta (pede <strong>email</strong> e <strong>password</strong>).</div>
+      <label>Email</label>
+      <input id="email" type="email" placeholder="tu@exemplo.com" autocomplete="username">
+      <label>Password</label>
+      <input id="password" type="password" placeholder="••••••" autocomplete="current-password">
+      <div class="error" id="err"></div>
+      <div class="ok" id="ok"></div>
+    </div>
+
+    <button id="btnJoin" class="btn">Entrar</button>
+
+    <div class="links">
+      <a href="signup.html?next=player.html">Criar conta</a> |
+      <a href="recover.html">Recuperar password</a>
+    </div>
+  </div>
+
+  <!-- util de auth (signup/login/reset) -->
+  <script src="auth-player.js"></script>
+  <script>
+  const $ = (id)=>document.getElementById(id);
+  function qs(name){ return new URLSearchParams(location.search).get(name); }
+
+  function refreshAccountUI(){
+    const user = window.PlayerAuth?.user || null;
+    if(user){
+      $('accLabel').textContent = `Ligado como ${user.name || user.email}`;
+      $('accLogout').style.display='inline';
+      // Pré-preenche o nome se vier vazio
+      if(!$('name').value) $('name').value = user.name || '';
+      // Esconde campos de email/pass quando já há sessão
+      $('email').closest('.section').style.display = 'none';
+    }else{
+      $('accLabel').textContent = 'Sem conta ligada.';
+      $('accLogout').style.display='none';
+      $('email').closest('.section').style.display = 'block';
+    }
+  }
+
+  // Sair da conta (não sai da sala/jogo — apenas remove sessão)
+  $('accLogout').addEventListener('click', (e)=>{
+    e.preventDefault();
+    if(window.PlayerAuth) window.PlayerAuth.logout();
+    refreshAccountUI();
+  });
+
+  // PIN da URL → input
+  const pinFromUrl = qs('pin');
+  if(pinFromUrl){ $('pin').value = pinFromUrl; $('name').focus(); }
+
+  refreshAccountUI();
+
+  // Entrar no jogo (com ou sem conta)
+  $('btnJoin').onclick = async ()=>{
+    $('err').textContent=''; $('ok').textContent='';
+    const pin = $('pin').value.trim();
+    const name = $('name').value.trim();
+    if(!pin || !name){ $('err').textContent='Indica PIN e Nome.'; return; }
+
+    // Se não houver sessão mas o utilizador preencheu email/password, faz login primeiro
+    if(!(window.PlayerAuth?.user)){
+      const email = $('email').value.trim();
+      const pass  = $('password').value;
+      if(email || pass){ // só tenta login se começou a preencher
+        if(!email || !pass){ $('err').textContent='Preenche email e password para usar a conta.'; return; }
+        const res = await window.PlayerAuth.login(email, pass);
+        if(!res.ok){ $('err').textContent = res.error || 'Falha no login.'; return; }
+        $('ok').textContent = 'Sessão iniciada.';
+        refreshAccountUI();
+      }
+    }
+
+    const token = (window.PlayerAuth && window.PlayerAuth.token) ? window.PlayerAuth.token : '';
+    const payload = { pin, name, token };
+
+    // Integra com o teu socket se existir, senão fica em mock
+    if(window.socket){
+      window.socket.emit('player:join', payload, (res)=>{
+        if(res && res.ok){ /* redirecionar para o lobby do jogador */ }
+        else { $('err').textContent = res?.error || 'Falhou entrar.'; }
+      });
+    }else{
+      alert(`Entraste (mock). PIN ${pin}, Nome ${name}${token? ' [com conta]' : ''}`);
+    }
+  };
+  </script>
+</body>
+</html>

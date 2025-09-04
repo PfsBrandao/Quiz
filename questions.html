@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Perguntas — Lista Completa & Filtros</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a32;--muted:#9aa3c7;--line:#2b3875;--accent:#6366f1}
+    *{box-sizing:border-box}
+    body{background:var(--bg);color:#e9edff;font:16px/1.45 system-ui;margin:0 auto;max-width:1200px;padding:18px}
+    h1{margin:0 0 10px;font-size:26px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+    input,select{background:#0e1530;color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border:1px solid var(--line);padding:8px;text-align:left}
+    th{background:#182253;position:sticky;top:0}
+    a.btn{background:var(--accent);color:#fff;padding:6px 10px;border-radius:8px;text-decoration:none;white-space:nowrap}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+    .pager{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:8px}
+    .pager button{background:#1f2a5c;color:#fff;border:0;border-radius:8px;padding:6px 10px;cursor:pointer}
+    .badge{font-size:12px;color:var(--muted)}
+    .sticky{position:sticky;top:8px;z-index:1}
+  </style>
+</head>
+<body>
+  <div class="row" style="justify-content:space-between">
+    <h1>📚 Todas as Perguntas</h1>
+    <div class="row"><a class="btn" href="admin.html">Criar / Editar</a></div>
+  </div>
+
+  <div class="card sticky">
+    <div class="grid">
+      <input id="fText" placeholder="Texto…">
+      <input id="fId" placeholder="ID…">
+      <select id="fType">
+        <option value="">Tipo…</option>
+        <option value="mc">Múltipla</option>
+        <option value="open">Aberta</option>
+        <option value="boolean">V/F</option>
+        <option value="numeric">Numérica</option>
+      </select>
+      <select id="fCat"><option value="">Categoria…</option></select>
+      <input id="fSub" placeholder="Subcategoria…">
+      <input id="fGeo" placeholder="Geo (valor)…">
+      <input id="fYear" placeholder="Ano…">
+      <input id="fDecade" placeholder="Década…">
+      <input id="fFrom" placeholder="De (ano)…">
+      <input id="fTo" placeholder="Até (ano)…">
+      <input id="fTags" placeholder="Tags (vírgulas)…">
+      <select id="fDiff"><option value="">Dif.…</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="badge">Ordenar por:</label>
+      <select id="sortBy">
+        <option value="created">Recente</option>
+        <option value="text">Texto</option>
+        <option value="type">Tipo</option>
+        <option value="category">Categoria</option>
+        <option value="difficulty">Dificuldade</option>
+      </select>
+      <select id="sortDir"><option value="desc">Desc</option><option value="asc">Asc</option></select>
+      <div style="flex:1"></div>
+      <button id="btnReset" class="btn" style="background:#263377">Limpar filtros</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th style="width:160px">ID</th>
+          <th>Texto</th>
+          <th style="width:120px">Tipo</th>
+          <th style="width:160px">Categoria</th>
+          <th style="width:80px">Dif.</th>
+          <th style="width:120px"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="pager">
+      <span class="badge" id="count"></span>
+      <button id="prev">◀</button>
+      <input id="page" type="number" min="1" value="1" style="width:70px;background:#0e1530;color:#fff;border:1px solid var(--line);border-radius:10px;padding:6px">
+      <span class="badge">/ <span id="pages">1</span></span>
+      <button id="next">▶</button>
+      <select id="pageSize">
+        <option>25</option>
+        <option selected>50</option>
+        <option>100</option>
+        <option>200</option>
+      </select>
+    </div>
+  </div>
+
+<script>
+const $=s=>document.querySelector(s);
+const authHeader='Basic '+(localStorage.getItem('auth')||'');
+const api={ getQuestions: ()=>fetch('/api/questions',{headers:{Authorization:authHeader}}).then(r=>r.json()) };
+function localQs(){ return JSON.parse(localStorage.getItem('questions_v1')||'[]'); }
+let rows=[], filtered=[];
+
+function uniq(arr){ return [...new Set(arr.filter(Boolean))]; }
+
+function applyFilters(){
+  const t = ($('#fText').value||'').toLowerCase().trim();
+  const id = ($('#fId').value||'').toLowerCase().trim();
+  const type = $('#fType').value;
+  const cat = $('#fCat').value;
+  const sub = ($('#fSub').value||'').toLowerCase().trim();
+  const geo = ($('#fGeo').value||'').toLowerCase().trim();
+  const year = $('#fYear').value.trim();
+  const decade = $('#fDecade').value.trim();
+  const from = $('#fFrom').value.trim();
+  const to = $('#fTo').value.trim();
+  const diff = $('#fDiff').value;
+  const tags = ($('#fTags').value||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+
+  filtered = rows.filter(r=>{
+    const text = (r.text_pt||r.text_en||r.text||'').toLowerCase();
+    const okT = !t || text.includes(t);
+    const okId = !id || (r.id||'').toLowerCase().includes(id);
+    const okType = !type || r.type===type;
+    const catVal = r.category || r.meta?.category_id || '';
+    const okCat = !cat || catVal===cat;
+    const okSub = !sub || ((r.theme||r.meta?.subcategory||'').toLowerCase().includes(sub));
+    const okGeo = !geo || ((r.meta?.geo?.value||'').toLowerCase().includes(geo));
+    const tm = r.meta?.time||{};
+    const okYear = !year || (tm.year==year);
+    const okDec = !decade || (tm.decade==decade);
+    const okRange = (!from && !to) || ((tm.from||'')>=(from||'') && (tm.to||'')<=(to||''));
+    const okDiff = !diff || ((r.meta?.difficulty||r.difficulty||'')+''===diff+'');
+    const rtags = (r.meta?.context_tags||[]).map(s=>(s||'').toLowerCase());
+    const okTags = tags.length===0 || tags.every(x=>rtags.includes(x));
+    return okT && okId && okType && okCat && okSub && okGeo && okYear && okDec && okRange && okDiff && okTags;
+  });
+
+  // sort
+  const by=$('#sortBy').value, dir=$('#sortDir').value;
+  filtered.sort((a,b)=>{
+    const s = (v)=> (v===undefined||v===null) ? '' : (''+v).toLowerCase();
+    let va='', vb='';
+    if(by==='created'){ va=a.created_at||a.id||''; vb=b.created_at||b.id||''; }
+    else if(by==='text'){ va=(a.text_pt||a.text_en||a.text||''); vb=(b.text_pt||b.text_en||b.text||''); }
+    else if(by==='type'){ va=a.type||''; vb=b.type||''; }
+    else if(by==='category'){ va=a.category||a.meta?.category_id||''; vb=b.category||b.meta?.category_id||''; }
+    else if(by==='difficulty'){ va=(a.meta?.difficulty||a.difficulty||0); vb=(b.meta?.difficulty||b.difficulty||0); }
+    va = (typeof va==='number')?va: s(va); vb=(typeof vb==='number')?vb: s(vb);
+    if(va<vb) return dir==='asc'?-1:1;
+    if(va>vb) return dir==='asc'?1:-1;
+    return 0;
+  });
+
+  renderPage();
+}
+
+function renderCats(){
+  const sel=$('#fCat');
+  const cats = uniq(rows.map(r=>r.category||r.meta?.category_id));
+  sel.innerHTML = '<option value="">Categoria…</option>' + cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+}
+
+function renderPage(){
+  const pageSize = parseInt($('#pageSize').value||'50');
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  let page = Math.max(1, Math.min(pages, parseInt($('#page').value||'1')));
+  $('#page').value = page; $('#pages').textContent = pages;
+  $('#count').textContent = total + ' resultados';
+
+  const start=(page-1)*pageSize, end=Math.min(start+pageSize, total);
+  const slice = filtered.slice(start, end);
+
+  const tb = $('#tbl tbody'); tb.innerHTML = '';
+  slice.forEach(r=>{
+    const tr = document.createElement('tr');
+
+    const tdId = document.createElement('td');
+    tdId.textContent = r.id || '';
+    tr.appendChild(tdId);
+
+    const tdTxt = document.createElement('td');
+    const text = (r.text_pt||r.text_en||r.text||'').replace(/\s+/g,' ').trim().slice(0,160);
+    tdTxt.textContent = text; // <- seguro
+    tr.appendChild(tdTxt);
+
+    const tdType = document.createElement('td');
+    tdType.textContent = r.type || '';
+    tr.appendChild(tdType);
+
+    const tdCat = document.createElement('td');
+    const cat = r.category||r.meta?.category_id||'';
+    const sub = r.theme||r.meta?.subcategory||'';
+    tdCat.textContent = sub ? (cat+' / '+sub) : cat;
+    tr.appendChild(tdCat);
+
+    const tdDiff = document.createElement('td');
+    tdDiff.textContent = r.meta?.difficulty || r.difficulty || '';
+    tr.appendChild(tdDiff);
+
+    const tdLink = document.createElement('td');
+    const a = document.createElement('a');
+    a.className = 'btn';
+    a.target = '_blank';
+    a.href = 'admin.html?id=' + encodeURIComponent(r.id||'');
+    a.textContent = 'Editar';
+    tdLink.appendChild(a);
+    tr.appendChild(tdLink);
+
+    tb.appendChild(tr);
+  });
+}
+
+['#fText','#fId','#fType','#fCat','#fSub','#fGeo','#fYear','#fDecade','#fFrom','#fTo','#fTags','#fDiff','#sortBy','#sortDir','#pageSize','#page'].forEach(sel=>{
+  document.querySelector(sel).addEventListener('input', applyFilters);
+});
+$('#prev').onclick=()=>{ $('#page').value=Math.max(1,(parseInt($('#page').value||'1')-1)); renderPage(); }
+$('#next').onclick=()=>{
+  const pages=parseInt($('#pages').textContent||'1');
+  $('#page').value=Math.min(pages,(parseInt($('#page').value||'1')+1)); renderPage();
+}
+$('#btnReset').onclick=()=>{
+  ['fText','fId','fType','fCat','fSub','fGeo','fYear','fDecade','fFrom','fTo','fTags','fDiff'].forEach(id=>{ document.getElementById(id).value=''; });
+  $('#sortBy').value='created'; $('#sortDir').value='desc'; $('#page').value=1; $('#pageSize').value=50; applyFilters();
+};
+
+(function init(){
+  api.getQuestions().then(rs=>{ rows=rs||[]; renderCats(); applyFilters(); })
+    .catch(()=>{ rows=localQs(); renderCats(); applyFilters(); });
+})();
+</script>
+
+<script>
+// --- Safe HTML escape helper (added) ---
+window.esc = function(s){
+  return String(s ?? '').replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[m]);
+};
+</script>
+
+</body>
+</html>

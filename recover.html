@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Recuperar password</title>
+<style>
+  :root{--bg:#0b1020;--card:#121a32;--muted:#9aa3c7;--line:#2b3875;--accent:#6366f1}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:#e9edff;font:16px/1.5 system-ui;margin:0;min-height:100vh;display:grid;place-items:center}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;min-width:320px;max-width:420px;width:100%}
+  h1{margin:.2em 0 .6em;font-size:22px}
+  label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e1530;color:#fff}
+  .btn{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:12px 14px;cursor:pointer;width:100%}
+  .muted{color:var(--muted);font-size:12px}
+  .error{color:#ff8b8b;min-height:18px;font-size:12px}
+  .ok{color:#22c55e;min-height:18px;font-size:12px}
+  a{color:#aeb7e8;text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+  <div class="card" id="stepRequest">
+    <h1>🔐 Recuperar password</h1>
+    <p class="muted">Introduz o teu email. Se existir conta, receberás um link para definir nova password.</p>
+    <label>Email</label><input id="email" placeholder="tu@exemplo.com" type="email">
+    <div class="error" id="err1"></div>
+    <div class="ok" id="ok1"></div>
+    <button class="btn" id="btnRequest">Enviar link</button>
+    <p class="muted" style="margin-top:10px"><a href="player.html">Voltar ao login</a></p>
+  </div>
+
+  <div class="card" id="stepReset" style="display:none">
+    <h1>🧰 Definir nova password</h1>
+    <p class="muted">Escolhe a tua nova password.</p>
+    <label>Nova password</label><input id="newpass" placeholder="••••••" type="password">
+    <div class="error" id="err2"></div>
+    <div class="ok" id="ok2"></div>
+    <button class="btn" id="btnReset">Guardar nova password</button>
+  </div>
+
+  <!-- util de auth -->
+  <script src="auth-player.js"></script>
+  <script>
+    const $=id=>document.getElementById(id);
+    const token = new URLSearchParams(location.search).get('token') || '';
+
+    function show(id){ ['stepRequest','stepReset'].forEach(x=>$(x).style.display = (x===id)?'block':'none'); }
+    if(token){ show('stepReset'); } else { show('stepRequest'); }
+
+    $('btnRequest').onclick = async ()=>{
+      $('err1').textContent=''; $('ok1').textContent='';
+      const email=$('email').value.trim();
+      if(!email){ $('err1').textContent='Escreve o teu email.'; return; }
+      const res = await window.PlayerAuth.forgot(email);
+      if(res.ok){
+        $('ok1').textContent='Se existir conta, enviámos instruções por email.';
+        // mock: mostra token para testes locais
+        if(res.mock && res.token){ $('ok1').textContent += ' (mock token: '+res.token+')'; }
+      }else{
+        $('err1').textContent=res.error||'Não foi possível iniciar a recuperação.';
+      }
+    };
+
+    $('btnReset').onclick = async ()=>{
+      $('err2').textContent=''; $('ok2').textContent='';
+      const pass=$('newpass').value;
+      if(!pass){ $('err2').textContent='Escreve a nova password.'; return; }
+      const res = await window.PlayerAuth.reset(token, pass);
+      if(res.ok){
+        $('ok2').textContent='Password atualizada! Já podes iniciar sessão.';
+        setTimeout(()=>location.replace('player.html'), 800);
+      }else{
+        $('err2').textContent=res.error||'Não foi possível atualizar.';
+      }
+    };
+  </script>
+</body>
+</html>

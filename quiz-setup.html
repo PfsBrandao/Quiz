@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Configurar Quiz</title>
+  <style>
+    :root{
+      --bg:#0b1020;--fg:#e9edff;--card:#121a32;--muted:#9aa3c7;--line:#2b3875;--accent:#6366f1;
+      --ok:#22c55e;--warn:#f59e0b;--danger:#ef4444
+    }
+    *{box-sizing:border-box}
+    body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui;margin:0 auto;max-width:1200px;padding:18px}
+    h1{margin:0 0 12px;font-size:26px}
+    h2{margin:0 0 10px;font-size:20px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .four{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    input,select,textarea{background:#0e1530;color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+    label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+    .btn{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
+    .btn.secondary{background:#1f2a5c}
+    .btn.ok{background:var(--ok);color:#0b1020}
+    .btn.warn{background:var(--warn);color:#0b1020}
+    .btn.danger{background:var(--danger)}
+    .badge{font-size:12px;color:#cfd6ff;background:#0f173c;border:1px solid var(--line);padding:4px 8px;border-radius:8px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border:1px solid var(--line);padding:8px;text-align:left}
+    th{background:#182253}
+    .muted{color:var(--muted)}
+    .tip{font-size:12px;color:var(--muted)}
+    .right{margin-left:auto}
+    .pill{background:#0f1634;border:1px solid var(--line);padding:10px;border-radius:10px;margin:6px 0}
+    details summary{cursor:pointer}
+    .small{font-size:12px}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+    .sticky{position:sticky;top:8px;z-index:1}
+  </style>
+</head>
+<body>
+  <div class="row" style="justify-content:space-between">
+    <h1>⚙️ Configurar Quiz</h1>
+    <div class="row">
+      <a class="btn secondary" href="admin.html">Admin</a>
+      <a class="btn secondary" href="questions.html">Perguntas</a>
+    </div>
+  </div>
+
+  <!-- Bloco principal de parâmetros -->
+  <div class="card">
+    <h2>Parâmetros base</h2>
+    <div class="four">
+      <div>
+        <label>Número de partes (intervalos)</label>
+        <input id="parts" type="number" min="1" value="2">
+      </div>
+      <div>
+        <label>Perguntas por parte</label>
+        <input id="perPart" type="number" min="1" value="5">
+      </div>
+      <div>
+        <label>Tempo por pergunta (s)</label>
+        <input id="timePer" type="number" min="5" value="30">
+      </div>
+      <div>
+        <label>Ordem das perguntas</label>
+        <select id="order">
+          <option value="random">Aleatória</option>
+          <option value="fixed">Fixa</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="badge">Total perguntas: <strong id="totalQ">—</strong></span>
+      <span class="badge">Pontuação: cada pergunta = 1 ponto</span>
+      <span class="badge">Cooldown diário ativo (sem repetições no mesmo dia)</span>
+    </div>
+  </div>
+
+  <!-- Distribuição por tipo -->
+  <div class="card">
+    <h2>Tipos de pergunta</h2>
+    <div class="four">
+      <div><label>Múltipla escolha</label><input id="t_mc" type="number" min="0" value="6"></div>
+      <div><label>Verdadeiro/Falso</label><input id="t_bool" type="number" min="0" value="2"></div>
+      <div><label>Numérica</label><input id="t_num" type="number" min="0" value="1"></div>
+      <div><label>Aberta</label><input id="t_open" type="number" min="0" value="1"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnBalanceType" class="btn secondary">Distribuir automaticamente</button>
+      <span class="badge">Soma dos tipos: <strong id="sumTypes">—</strong></span>
+      <span class="tip">Deve coincidir com o total de perguntas.</span>
+    </div>
+  </div>
+
+  <!-- Dificuldades -->
+  <div class="card">
+    <h2>Distribuição por dificuldade</h2>
+    <div class="five" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px">
+      <div><label>Muito fácil (1)</label><input id="d1" type="number" min="0" value="2"></div>
+      <div><label>Fácil (2)</label><input id="d2" type="number" min="0" value="3"></div>
+      <div><label>Média (3)</label><input id="d3" type="number" min="0" value="4"></div>
+      <div><label>Difícil (4)</label><input id="d4" type="number" min="0" value="2"></div>
+      <div><label>Muito difícil (5)</label><input id="d5" type="number" min="0" value="0"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnBalanceDiff" class="btn secondary">Equilibrar pelo total</button>
+      <span class="badge">Soma das dificuldades: <strong id="sumDiffs">—</strong></span>
+    </div>
+  </div>
+
+  <!-- Filtros por metadados (temáticos) -->
+  <div class="card">
+    <h2>Filtros temáticos (metadados)</h2>
+    <div class="two">
+      <div>
+        <label>Categorias incluídas</label>
+        <div id="catInclude" class="pill"></div>
+      </div>
+      <div>
+        <label>Categorias excluídas</label>
+        <div id="catExclude" class="pill"></div>
+      </div>
+    </div>
+    <div class="three" style="margin-top:8px">
+      <div>
+        <label>Subcategoria contém</label>
+        <input id="fSub" placeholder="ex.: Capitais, Cinema PT">
+      </div>
+      <div>
+        <label>Âmbito geográfico</label>
+        <input id="fGeoScope" placeholder="mundo / país / cidade">
+      </div>
+      <div>
+        <label>Valor geográfico</label>
+        <input id="fGeoValue" placeholder="Portugal, Lisboa, …">
+      </div>
+    </div>
+    <div class="three">
+      <div>
+        <label>ISO</label>
+        <input id="fISO" placeholder="PT, ES, …">
+      </div>
+      <div>
+        <label>Tempo — Ano</label>
+        <input id="fYear" placeholder="1998">
+      </div>
+      <div>
+        <label>Tempo — Década</label>
+        <input id="fDecade" placeholder="1990s">
+      </div>
+    </div>
+    <div class="two">
+      <div>
+        <label>Tempo — Intervalo</label>
+        <div class="two">
+          <input id="fFrom" placeholder="De… (ano)">
+          <input id="fTo" placeholder="Até… (ano)">
+        </div>
+      </div>
+      <div>
+        <label>Tags de contexto (vírgulas)</label>
+        <input id="fTags" placeholder="música, Nobel, maratona">
+      </div>
+    </div>
+  </div>
+
+  <!-- Media -->
+  <div class="card">
+    <h2>Media</h2>
+    <div class="three">
+      <div>
+        <label>Estratégia</label>
+        <select id="mediaMode">
+          <option value="any">Qualquer</option>
+          <option value="with">Apenas com media</option>
+          <option value="without">Sem media</option>
+        </select>
+      </div>
+      <div>
+        <label>Tipos de media (se aplicável)</label>
+        <div class="row">
+          <label><input type="checkbox" id="needImg"> imagem</label>
+          <label><input type="checkbox" id="needAud"> áudio</label>
+          <label><input type="checkbox" id="needVid"> vídeo</label>
+        </div>
+      </div>
+      <div>
+        <label>Cooldown diário</label>
+        <div class="row">
+          <span class="badge">Sem repetições no mesmo dia</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Templates -->
+  <div class="card">
+    <h2>Templates de quiz</h2>
+    <div class="row">
+      <input id="tplName" placeholder="Nome do template (ex.: Quiz Cultura PT)">
+      <button id="btnSaveTpl" class="btn ok">Guardar template</button>
+      <select id="tplList"></select>
+      <button id="btnLoadTpl" class="btn secondary">Carregar</button>
+      <button id="btnDelTpl" class="btn danger">Apagar</button>
+    </div>
+    <div class="tip" style="margin-top:6px">Os templates ficam no teu browser (localStorage). Podes exportar/importar JSON abaixo.</div>
+  </div>
+
+  <!-- Ações -->
+  <div class="card sticky">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <button id="btnValidate" class="btn secondary">Validar</button>
+        <button id="btnBuildLocal" class="btn">Gerar amostra (local)</button>
+        <button id="btnExportCfg" class="btn secondary">Exportar configuração</button>
+      </div>
+      <div class="row">
+        <a id="btnPresent" class="btn ok" href="present.html" target="_blank">Abrir Modo Apresentação</a>
+      </div>
+    </div>
+    <div id="status" class="tip" style="margin-top:8px"></div>
+  </div>
+
+  <!-- Resultado -->
+  <div class="card">
+    <h2>Resumo & seleção</h2>
+    <div class="row">
+      <span class="badge">Encontradas (filtros locais): <strong id="foundCount">—</strong></span>
+      <span class="badge">Selecionadas: <strong id="pickedCount">—</strong></span>
+      <span class="badge">Guardado em: <code class="mono">localStorage.quiz_last_selection</code></span>
+    </div>
+    <div id="tableBox" style="margin-top:10px"></div>
+  </div>
+
+<script>
+// ===== Constantes & Util =====
+const CATS = [
+  {id:'geografia', label:'Geografia'},
+  {id:'historia', label:'História'},
+  {id:'ciencias', label:'Ciências'},
+  {id:'cultura-artes', label:'Cultura e Artes'},
+  {id:'entretenimento', label:'Entretenimento'},
+  {id:'desporto', label:'Desporto'},
+  {id:'sociedade', label:'Sociedade'},
+  {id:'estilo-de-vida', label:'Estilo de Vida'}
+];
+
+const $ = (id)=>document.getElementById(id);
+const todayKey = new Date().toISOString().slice(0,10); // YYYY-MM-DD
+
+function localQuestions(){ return JSON.parse(localStorage.getItem('questions_v1')||'[]'); }
+function saveCfg(obj){ localStorage.setItem('quiz_current_config', JSON.stringify(obj)); }
+function loadCfg(){ try{ return JSON.parse(localStorage.getItem('quiz_current_config')||'{}'); }catch(e){ return {}; } }
+function usedTodaySet(){
+  const hist = JSON.parse(localStorage.getItem('quiz_used_history')||'{}');
+  const arr = hist[todayKey] || [];
+  return new Set(arr);
+}
+function addUsedToday(ids){
+  const hist = JSON.parse(localStorage.getItem('quiz_used_history')||'{}');
+  hist[todayKey] = Array.from(new Set([...(hist[todayKey]||[]), ...ids]));
+  localStorage.setItem('quiz_used_history', JSON.stringify(hist));
+}
+
+function esc(s){ return (s||'').toString().replace(/[&<>]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;' }[c])); }
+
+// Monta checkboxes de categorias
+function buildCatBoxes(){
+  const mk = (where)=>{
+    CATS.forEach(c=>{
+      const id = where.id + '_' + c.id;
+      const el = document.createElement('label');
+      el.style.marginRight = '10px';
+      el.innerHTML = '<input type="checkbox" id="'+id+'"> '+esc(c.label);
+      where.appendChild(el);
+    });
+  };
+  mk($('catInclude'));
+  mk($('catExclude'));
+}
+
+// Leitura do formulário para um objeto de config
+function readConfig(){
+  const total = parseInt($('parts').value||'0') * parseInt($('perPart').value||'0');
+  const cfg = {
+    parts: parseInt($('parts').value||'0'),
+    perPart: parseInt($('perPart').value||'0'),
+    timePer: parseInt($('timePer').value||'0'),
+    order: $('order').value,
+    types: {
+      mc: parseInt($('t_mc').value||'0'),
+      boolean: parseInt($('t_bool').value||'0'),
+      numeric: parseInt($('t_num').value||'0'),
+      open: parseInt($('t_open').value||'0'),
+    },
+    difficulty: {
+      1: parseInt($('d1').value||'0'),
+      2: parseInt($('d2').value||'0'),
+      3: parseInt($('d3').value||'0'),
+      4: parseInt($('d4').value||'0'),
+      5: parseInt($('d5').value||'0'),
+    },
+    media: {
+      mode: $('mediaMode').value, // any | with | without
+      needImg: $('needImg').checked,
+      needAud: $('needAud').checked,
+      needVid: $('needVid').checked,
+    },
+    filters: {
+      includeCats: CATS.filter(c=>$('catInclude_'+c.id).checked).map(c=>c.id),
+      excludeCats: CATS.filter(c=>$('catExclude_'+c.id).checked).map(c=>c.id),
+      sub: $('fSub').value.trim().toLowerCase(),
+      geoScope: $('fGeoScope').value.trim().toLowerCase(),
+      geoValue: $('fGeoValue').value.trim().toLowerCase(),
+      iso: $('fISO').value.trim().toLowerCase(),
+      year: $('fYear').value.trim(),
+      decade: $('fDecade').value.trim(),
+      from: $('fFrom').value.trim(),
+      to: $('fTo').value.trim(),
+      tags: ($('fTags').value||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean),
+    },
+    scoring: { perQuestion: 1 },
+    total
+  };
+  return cfg;
+}
+
+function updateBadges(){
+  const cfg = readConfig();
+  $('totalQ').textContent = cfg.total;
+  $('sumTypes').textContent = (cfg.types.mc + cfg.types.boolean + cfg.types.numeric + cfg.types.open);
+  $('sumDiffs').textContent = (cfg.difficulty[1]+cfg.difficulty[2]+cfg.difficulty[3]+cfg.difficulty[4]+cfg.difficulty[5]);
+}
+
+// Helpers de balanceamento
+function balanceTypes(){
+  const cfg = readConfig();
+  const n = cfg.total;
+  const kinds = ['t_mc','t_bool','t_num','t_open'];
+  const base = Math.floor(n / kinds.length);
+  let rem = n % kinds.length;
+  kinds.forEach(id=>{ $(id).value = base; });
+  for(let i=0;i<rem;i++){ $(kinds[i]).value = parseInt($(kinds[i]).value) + 1; }
+  updateBadges();
+}
+
+function balanceDiff(){
+  const cfg = readConfig();
+  const n = cfg.total;
+  const ids = ['d1','d2','d3','d4','d5'];
+  const base = Math.floor(n / ids.length);
+  let rem = n % ids.length;
+  ids.forEach(id=>{ $(id).value = base; });
+  for(let i=0;i<rem;i++){ $(ids[i]).value = parseInt($(ids[i]).value) + 1; }
+  updateBadges();
+}
+
+// Validação
+function validateConfig(){
+  const cfg = readConfig();
+  const msgs = [];
+  if(cfg.parts<=0) msgs.push('Define pelo menos 1 parte.');
+  if(cfg.perPart<=0) msgs.push('Perguntas por parte deve ser > 0.');
+  if(cfg.timePer<5) msgs.push('Tempo por pergunta muito baixo (mín. 5s).');
+  if(cfg.total<=0) msgs.push('Total de perguntas inválido.');
+
+  const sumTypes = cfg.types.mc + cfg.types.boolean + cfg.types.numeric + cfg.types.open;
+  if(sumTypes !== cfg.total) msgs.push(`Soma dos tipos (${sumTypes}) difere do total (${cfg.total}).`);
+
+  const sumDiff = cfg.difficulty[1]+cfg.difficulty[2]+cfg.difficulty[3]+cfg.difficulty[4]+cfg.difficulty[5];
+  if(sumDiff !== cfg.total) msgs.push(`Soma das dificuldades (${sumDiff}) difere do total (${cfg.total}).`);
+
+  // Categoria include & exclude não devem colidir completamente
+  const coll = cfg.filters.includeCats.filter(x=>cfg.filters.excludeCats.includes(x));
+  if(coll.length) msgs.push('Categorias marcadas em incluir e excluir: '+coll.join(', '));
+
+  if(msgs.length){
+    $('status').innerHTML = '<span class="badge" style="background:#35121b;border-color:#5d1f2f">⚠️ ' + esc(msgs.join(' ')) + '</span>';
+    return {ok:false, msgs};
+  }else{
+    $('status').innerHTML = '<span class="badge" style="background:#15351f;border-color:#1f5d39">✅ Configuração válida.</span>';
+    saveCfg(cfg);
+    return {ok:true, cfg};
+  }
+}
+
+// Filtro por metadados de uma pergunta
+function matchFilters(q, filters){
+  const text = (q.text_pt||q.text_en||q.text||'').toLowerCase();
+  const cat = q.category || q.meta?.category_id || '';
+  if(filters.includeCats.length && !filters.includeCats.includes(cat)) return false;
+  if(filters.excludeCats.length && filters.excludeCats.includes(cat)) return false;
+  if(filters.sub && !((q.theme||q.meta?.subcategory||'').toLowerCase().includes(filters.sub))) return false;
+  const geo = (q.meta?.geo||{});
+  if(filters.geoScope && (geo.scope||'').toLowerCase() !== filters.geoScope) return false;
+  if(filters.geoValue && !((geo.value||'').toLowerCase().includes(filters.geoValue))) return false;
+  if(filters.iso && (geo.iso||'').toLowerCase() !== filters.iso) return false;
+  const tm = q.meta?.time||{};
+  if(filters.year && (tm.year+'' !== filters.year+'')) return false;
+  if(filters.decade && (tm.decade||'').toLowerCase() !== filters.decade.toLowerCase()) return false;
+  if((filters.from||filters.to)){
+    const from = filters.from||'-∞', to = filters.to||'∞';
+    const a = (tm.from||tm.year||''), b=(tm.to||tm.year||'');
+    if(!a || !b || a < from || b > to) return false;
+  }
+  if(filters.tags.length){
+    const rtags = (q.meta?.context_tags||[]).map(s=>(s||'').toLowerCase());
+    if(!filters.tags.every(x=>rtags.includes(x))) return false;
+  }
+  return true;
+}
+
+// Filtro por media
+function matchMedia(q, media){
+  const need = q.meta?.media || {};
+  const any = !!(need.image || need.audio || need.video);
+  if(media.mode === 'with' && !any) return false;
+  if(media.mode === 'without' && any) return false;
+  if(media.mode === 'with'){
+    if(media.needImg && !need.image) return false;
+    if(media.needAud && !need.audio) return false;
+    if(media.needVid && !need.video) return false;
+  }
+  return true;
+}
+
+// Selecionar perguntas locais respeitando tipos, dificuldade, filtros e cooldown diário
+function buildLocalSelection(){
+  const v = validateConfig();
+  if(!v.ok) return;
+
+  const cfg = v.cfg;
+  const all = localQuestions();
+  const used = usedTodaySet();
+
+  // Primeiro filtra por metadados/temas e media
+  let pool = all.filter(q=> matchFilters(q, cfg.filters) && matchMedia(q, cfg.media));
+
+  // Depois, remove as usadas hoje (cooldown diário)
+  pool = pool.filter(q => !used.has(q.id));
+
+  // Particiona por tipo e dificuldade
+  function bucketBy(arr, propFn){
+    const map = new Map();
+    arr.forEach(q=>{
+      const key = propFn(q);
+      if(!map.has(key)) map.set(key, []);
+      map.get(key).push(q);
+    });
+    return map;
+  }
+  const byType = bucketBy(pool, q=>q.type);
+  const byDiff = bucketBy(pool, q=>(q.meta?.difficulty || q.difficulty || 3));
+
+  // Estratégia: garantir quotas por tipo e dificuldade com interseção
+  const needType = {...cfg.types};
+  const needDiff = {...cfg.difficulty};
+  const picked = [];
+  const usedId = new Set();
+
+  function shuffle(a){ return a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]); }
+
+  // Gera lista de candidatos ponderando interseção (tipo,diff)
+  function candidatesFor(t, d){
+    return (pool.filter(q=> q.type===t && (q.meta?.difficulty||q.difficulty||3)===Number(d)))
+      .filter(q=>!usedId.has(q.id));
+  }
+
+  // Preenche por ciclos nas combinações, aleatório ou fixo
+  const orderKeys = cfg.order==='fixed'
+    ? (arr)=>arr // mantém ordem do array original
+    : (arr)=>shuffle(arr);
+
+  // Tenta preencher quotas de dificuldade dentro de cada tipo de forma aproximada
+  const typeKeys = ['mc','boolean','numeric','open'];
+  const diffKeys = [1,2,3,4,5];
+
+  // Pré-gera uma ordem de trabalho
+  const work = [];
+  typeKeys.forEach(t=>{
+    diffKeys.forEach(d=>{
+      const want = Math.min(needType[t], needDiff[d]); // aprox
+      if(want>0) work.push({t,d,want});
+    });
+  });
+
+  // Aleatoriza ou não a ordem de trabalho
+  (cfg.order==='random' ? shuffle(work) : work).forEach(({t,d,want})=>{
+    if(needType[t]<=0 || needDiff[d]<=0) return;
+    const cand = orderKeys(candidatesFor(t,d));
+    for(const q of cand){
+      if(needType[t]<=0 || needDiff[d]<=0) break;
+      picked.push(q);
+      usedId.add(q.id);
+      needType[t]--; needDiff[d]--;
+    }
+  });
+
+  // Se ainda faltar, completar por tipo (ignorando dificuldade)
+  typeKeys.forEach(t=>{
+    if(needType[t]>0){
+      const cand = orderKeys((byType.get(t)||[]).filter(q=>!usedId.has(q.id)));
+      for(const q of cand){
+        if(needType[t]<=0) break;
+        picked.push(q); usedId.add(q.id); needType[t]--;
+      }
+    }
+  });
+
+  // Verificar tamanho final
+  const target = cfg.total;
+  let final = picked.slice(0, target);
+
+  // Guardar seleção e marcar como usadas hoje
+  const ids = final.map(q=>q.id);
+  localStorage.setItem('quiz_last_selection', JSON.stringify({date: todayKey, ids}));
+  addUsedToday(ids);
+
+  // Guardar config atual
+  saveCfg(cfg);
+
+  // Render tabela
+  $('foundCount').textContent = pool.length;
+  $('pickedCount').textContent = final.length;
+
+  const rows = final.map(q=>{
+    const diff = (q.meta?.difficulty||q.difficulty||'-');
+    const cat = (q.category||q.meta?.category_id||'-');
+    const txt = (q.text_pt||q.text_en||q.text||'').slice(0,120);
+    return `<tr>
+      <td class="mono" style="width:160px">${esc(q.id||'')}</td>
+      <td>${esc(txt)}${txt.length>=120?'…':''}</td>
+      <td style="width:90px">${esc(q.type||'-')}</td>
+      <td style="width:140px">${esc(cat)}</td>
+      <td style="width:70px">${esc(diff)}</td>
+    </tr>`;
+  }).join('');
+  $('tableBox').innerHTML = `<table>
+    <thead><tr><th style="width:160px">ID</th><th>Texto</th><th>Tipo</th><th>Categoria</th><th>Dif.</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="5" class="muted">—</td></tr>'}</tbody>
+  </table>`;
+
+  $('status').innerHTML = '<span class="badge">💾 Seleção guardada em localStorage.quiz_last_selection</span>';
+}
+
+// Templates
+function listTemplates(){
+  const t = JSON.parse(localStorage.getItem('quiz_templates')||'{}');
+  const sel = $('tplList'); sel.innerHTML='';
+  const keys = Object.keys(t).sort((a,b)=>a.localeCompare(b));
+  keys.forEach(k=>{
+    const o = document.createElement('option');
+    o.value=k; o.textContent=k;
+    sel.appendChild(o);
+  });
+}
+
+function saveTemplate(){
+  const name = $('tplName').value.trim();
+  if(!name){ $('status').textContent = 'Dá um nome ao template.'; return; }
+  const cfg = readConfig();
+  const t = JSON.parse(localStorage.getItem('quiz_templates')||'{}');
+  t[name] = cfg;
+  localStorage.setItem('quiz_templates', JSON.stringify(t));
+  listTemplates();
+  $('status').textContent = '✅ Template guardado.';
+}
+
+function loadTemplate(){
+  const key = $('tplList').value;
+  const t = JSON.parse(localStorage.getItem('quiz_templates')||'{}');
+  const cfg = t[key];
+  if(!cfg){ $('status').textContent='Template não encontrado.'; return; }
+
+  $('parts').value = cfg.parts||1;
+  $('perPart').value = cfg.perPart||1;
+  $('timePer').value = cfg.timePer||30;
+  $('order').value = cfg.order||'random';
+
+  $('t_mc').value = cfg.types?.mc||0;
+  $('t_bool').value = cfg.types?.boolean||0;
+  $('t_num').value = cfg.types?.numeric||0;
+  $('t_open').value = cfg.types?.open||0;
+
+  $('d1').value = cfg.difficulty?.[1]||0;
+  $('d2').value = cfg.difficulty?.[2]||0;
+  $('d3').value = cfg.difficulty?.[3]||0;
+  $('d4').value = cfg.difficulty?.[4]||0;
+  $('d5').value = cfg.difficulty?.[5]||0;
+
+  $('mediaMode').value = cfg.media?.mode||'any';
+  $('needImg').checked = !!cfg.media?.needImg;
+  $('needAud').checked = !!cfg.media?.needAud;
+  $('needVid').checked = !!cfg.media?.needVid;
+
+  CATS.forEach(c=>{
+    $('catInclude_'+c.id).checked = !!cfg.filters?.includeCats?.includes(c.id);
+    $('catExclude_'+c.id).checked = !!cfg.filters?.excludeCats?.includes(c.id);
+  });
+  $('fSub').value = cfg.filters?.sub||'';
+  $('fGeoScope').value = cfg.filters?.geoScope||'';
+  $('fGeoValue').value = cfg.filters?.geoValue||'';
+  $('fISO').value = cfg.filters?.iso||'';
+  $('fYear').value = cfg.filters?.year||'';
+  $('fDecade').value = cfg.filters?.decade||'';
+  $('fFrom').value = cfg.filters?.from||'';
+  $('fTo').value = cfg.filters?.to||'';
+  $('fTags').value = (cfg.filters?.tags||[]).join(', ');
+
+  updateBadges();
+  $('status').textContent = '📄 Template carregado.';
+}
+
+function delTemplate(){
+  const key = $('tplList').value;
+  if(!key) return;
+  const t = JSON.parse(localStorage.getItem('quiz_templates')||'{}');
+  delete t[key];
+  localStorage.setItem('quiz_templates', JSON.stringify(t));
+  listTemplates();
+  $('status').textContent = '🗑️ Template apagado.';
+}
+
+// Exportar config atual
+function exportConfig(){
+  const cfg = readConfig();
+  const blob = new Blob([JSON.stringify(cfg, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download='quiz-config.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Eventos
+['parts','perPart','timePer','order','t_mc','t_bool','t_num','t_open','d1','d2','d3','d4','d5']
+  .forEach(id=> $(id).addEventListener('input', updateBadges));
+
+$('btnBalanceType').onclick = balanceTypes;
+$('btnBalanceDiff').onclick = balanceDiff;
+$('btnValidate').onclick = validateConfig;
+$('btnBuildLocal').onclick = buildLocalSelection;
+$('btnExportCfg').onclick = exportConfig;
+$('btnSaveTpl').onclick = saveTemplate;
+$('btnLoadTpl').onclick = loadTemplate;
+$('btnDelTpl').onclick = delTemplate;
+
+// Inicialização
+buildCatBoxes();
+listTemplates();
+updateBadges();
+
+// Carrega config anterior se existir
+const prev = loadCfg();
+if(Object.keys(prev).length){
+  // Preenche campos e badges
+  localStorage.setItem('quiz_current_config', JSON.stringify(prev));
+  // Quick apply via template loader pattern
+  const tname = '__tmp__';
+  const t = JSON.parse(localStorage.getItem('quiz_templates')||'{}'); t[tname]=prev;
+  localStorage.setItem('quiz_templates', JSON.stringify(t));
+  $('tplList').value=tname; loadTemplate();
+  delete t[tname]; localStorage.setItem('quiz_templates', JSON.stringify(t));
+}
+</script>
+</body>
+</html>

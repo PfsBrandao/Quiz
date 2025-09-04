@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Criar conta</title>
+<style>
+  :root{--bg:#0b1020;--card:#121a32;--muted:#9aa3c7;--line:#2b3875;--accent:#6366f1}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:#e9edff;font:16px/1.5 system-ui;margin:0;min-height:100vh;display:grid;place-items:center}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;min-width:320px;max-width:420px;width:100%}
+  h1{margin:.2em 0 .6em;font-size:22px}
+  label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e1530;color:#fff}
+  .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .btn{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:12px 14px;cursor:pointer;width:100%}
+  .muted{color:var(--muted);font-size:12px}
+  .error{color:#ff8b8b;min-height:18px;font-size:12px}
+  .ok{color:#22c55e;font-size:12px;min-height:18px}
+  a{color:#aeb7e8;text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🧾 Criar conta</h1>
+    <label>Nome</label><input id="name" placeholder="O teu nome">
+    <label>Email</label><input id="email" placeholder="tu@exemplo.com" type="email">
+    <label>Password</label><input id="pass" placeholder="••••••" type="password">
+    <div class="error" id="err"></div>
+    <div class="ok" id="ok"></div>
+    <button class="btn" id="btn">Criar conta</button>
+    <p class="muted" style="margin-top:10px">Já tens conta? <a href="player.html">Entrar</a></p>
+  </div>
+
+  <!-- util de auth -->
+  <script src="auth-player.js"></script>
+  <script>
+    const $=id=>document.getElementById(id);
+    $('btn').onclick = async ()=>{
+      $('err').textContent=''; $('ok').textContent='';
+      const name=$('name').value.trim(), email=$('email').value.trim(), pass=$('pass').value;
+      if(!name||!email||!pass){ $('err').textContent='Preenche todos os campos.'; return; }
+      const res = await window.PlayerAuth.signup({name,email,password:pass});
+      if(res.ok){
+        $('ok').textContent='Conta criada! A entrar…';
+        // volta ao fluxo do jogador
+        const back = new URLSearchParams(location.search).get('next') || 'player.html';
+        location.replace(back);
+      }else{
+        $('err').textContent=res.error||'Falha a criar conta.';
+      }
+    };
+  </script>
+</body>
+</html>

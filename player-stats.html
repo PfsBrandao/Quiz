@@ -1,0 +1,166 @@
+<!doctype html><html lang="pt"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Estatísticas do Jogador</title>
+<style>
+  :root{--bg:#0b1020;--fg:#e9edff;--card:#121a32;--muted:#9aa3c7;--ok:#22c55e;--bad:#ef4444;--border:#2b3875}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui;max-width:1100px;margin:0 auto;padding:16px}
+  h1,h2{margin:.2em 0 .6em}
+  .card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+  table{width:100%;border-collapse:collapse}
+  th,td{border:1px solid var(--border);padding:8px;text-align:left}
+  th{background:#182253}
+  .muted{color:var(--muted)}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .pill{background:#1f2a60;border-radius:999px;padding:6px 10px;display:inline-block}
+  canvas{max-width:480px;width:100%;height:auto}
+</style>
+</head><body>
+<h1>📊 Estatísticas — <span id="who">Jogador</span></h1>
+<div class="row">
+  <div class="card">
+    <h2>Radar por Categoria</h2>
+    <canvas id="radar" width="480" height="480"></canvas>
+    <div class="muted">Percentagem de acerto (0–100%) em 8 categorias.</div>
+  </div>
+  <div class="card" style="flex:1">
+    <h2>Resumo por Categoria</h2>
+    <div id="summary"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Detalhe por Subcategoria</h2>
+  <div id="subTable"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function qs(name){ return new URLSearchParams(location.search).get(name); }
+const player_id = qs('player_id')||'me';
+$('who').textContent = decodeURIComponent(qs('name')||'Jogador');
+
+const CATS = [
+  {id:'geografia', label:'Geografia'},
+  {id:'historia', label:'História'},
+  {id:'ciencias', label:'Ciências'},
+  {id:'cultura-artes', label:'Cultura e Artes'},
+  {id:'entretenimento', label:'Entretenimento'},
+  {id:'desporto', label:'Desporto'},
+  {id:'sociedade', label:'Sociedade'},
+  {id:'estilo-de-vida', label:'Estilo de Vida'}
+];
+
+async function fetchStats(){
+  const headers={Authorization:'Basic '+(localStorage.getItem('auth')||'')};
+  try{
+    const res=await fetch('/api/player-stats?player_id='+encodeURIComponent(player_id),{headers});
+    if(res.ok){ return await res.json(); }
+  }catch{}
+  try{
+    const res=await fetch('/api/players/'+encodeURIComponent(player_id)+'/stats',{headers});
+    if(res.ok){ return await res.json(); }
+  }catch{}
+  return demoStats();
+}
+
+function demoStats(){
+  const rand=()=>Math.floor(Math.random()*40)+30;
+  const categories = {};
+  CATS.forEach(c=>{
+    const total = Math.floor(Math.random()*40)+10;
+    const acc = rand();
+    const correct = Math.round(total * acc/100);
+    const subs={};
+    ['A','B','C'].forEach((k,i)=>{
+      const t = Math.max(1, Math.floor(total/3)+i);
+      const a = Math.min(100, Math.max(0, acc + (i-1)*10));
+      subs[c.label+' '+k] = { total:t, correct:Math.round(t*a/100) };
+    });
+    categories[c.id] = { total, correct, accuracy:acc, subcategories: subs };
+  });
+  return { player:{id:player_id, name:$('who').textContent}, categories };
+}
+
+function pct(c,t){ return t>0 ? Math.round(c*1000/t)/10 : 0; }
+function fmtRow([k,v]){ return `<tr><td>${k}</td><td>${v.total}</td><td>${v.correct}</td><td>${pct(v.correct,v.total)}%</td></tr>`; }
+
+function renderSummary(data){
+  const rows = CATS.map(c=>{
+    const v = data.categories[c.id] || {total:0,correct:0};
+    return `<tr><td>${c.label}</td><td>${v.total||0}</td><td>${v.correct||0}</td><td>${pct(v.correct||0,v.total||0)}%</td></tr>`;
+  }).join('');
+  $('summary').innerHTML = `<table><thead><tr><th>Categoria</th><th>Total</th><th>Certas</th><th>Acerto</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderSubs(data){
+  const parts = CATS.map(c=>{
+    const cat = data.categories[c.id]; if(!cat) return '';
+    const body = Object.entries(cat.subcategories||{}).map(fmtRow).join('');
+    return `<h3>${c.label}</h3><table><thead><tr><th>Subcategoria</th><th>Total</th><th>Certas</th><th>Acerto</th></tr></thead><tbody>${body||'<tr><td colspan=4 class="muted">—</td></tr>'}</tbody></table>`;
+  }).join('');
+  $('subTable').innerHTML = parts;
+}
+
+function drawRadar(data){
+  const canvas=$('radar'), ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height; const cx=W/2, cy=H/2; const R=Math.min(W,H)/2-30;
+  ctx.clearRect(0,0,W,H);
+  const N=CATS.length, rings=5;
+  ctx.strokeStyle='#3a467a'; ctx.lineWidth=1;
+  for(let r=1;r<=rings;r++){
+    const rr=R*r/rings; ctx.beginPath();
+    for(let i=0;i<N;i++){
+      const a=-Math.PI/2 + i*2*Math.PI/N;
+      const x=cx+rr*Math.cos(a), y=cy+rr*Math.sin(a);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    } ctx.closePath(); ctx.stroke();
+  }
+  ctx.strokeStyle='#4b5aa0';
+  for(let i=0;i<N;i++){
+    const a=-Math.PI/2 + i*2*Math.PI/N;
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+R*Math.cos(a), cy+R*Math.sin(a)); ctx.stroke();
+  }
+  ctx.fillStyle='#cfd6ff'; ctx.font='12px system-ui';
+  CATS.forEach((c,i)=>{
+    const a=-Math.PI/2 + i*2*Math.PI/N; const x=cx+(R+12)*Math.cos(a); const y=cy+(R+12)*Math.sin(a);
+    ctx.textAlign = (Math.cos(a)>0.1)?'left':(Math.cos(a)<-0.1)?'right':'center';
+    ctx.textBaseline = (Math.sin(a)>0.1)?'top':(Math.sin(a)<-0.1)?'bottom':'middle';
+    ctx.fillText(c.label, x, y);
+  });
+  ctx.beginPath();CATS.forEach((c,i)=>{
+    const raw = (data.categories && data.categories[c.id]) || {};
+    const v = Number.isFinite(raw.accuracy) ? raw.accuracy : pct(raw.correct||0, raw.total||0);
+    const rr = R * Math.max(0, Math.min(100, v)) / 100;
+    const a=-Math.PI/2 + i*2*Math.PI/N;
+    const x=cx+rr*Math.cos(a), y=cy+rr*Math.sin(a);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+  ctx.fillStyle='rgba(99, 102, 241, 0.35)';
+  ctx.strokeStyle='rgba(99, 102, 241, 1)'; ctx.lineWidth=2;
+  ctx.fill(); ctx.stroke();
+}
+function maxmin(a,b){ return Math.max(a,b); } // helper for inline above
+
+(async function init(){
+  const data = await fetchStats();
+  Object.keys(data.categories||{}).forEach(cid=>{
+    const c = data.categories[cid];
+    c.accuracy = c.accuracy ?? pct(c.correct||0, c.total||0);
+  });
+  renderSummary(data); renderSubs(data); drawRadar(data);
+})();
+</script>
+
+<script>
+// --- Safe HTML escape helper (added) ---
+window.esc = function(s){
+  return String(s ?? '').replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[m]);
+};
+</script>
+
+</body></html>
